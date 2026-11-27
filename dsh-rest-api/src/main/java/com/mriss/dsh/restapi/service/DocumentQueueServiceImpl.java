@@ -12,27 +12,27 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class DocumentQueueServiceImpl implements DocumentQueueService {
-	
-	@Autowired
-	@Qualifier("toRabbit")
-	private MessageChannel rabbitChannel;
+    
+    @Autowired
+    @Qualifier("toRabbit")
+    private MessageChannel rabbitChannel;
 
-	@Autowired
-	@Qualifier("toRabbitResponse")
-	private SubscribableChannel toRabbitResponse;
+    @Autowired
+    @Qualifier("toRabbitResponse")
+    private SubscribableChannel toRabbitResponse;
 
-	@Override
-	public void enqueueDocumentId(String documentId, MessageHandler messageHandler) {
-		this.toRabbitResponse.subscribe(messageHandler);
-		rabbitChannel.send(new GenericMessage<String>(documentId));
-	}
-	
-	@ServiceActivator (inputChannel = "toRabbitResponse", outputChannel="loggingChannel")
-	public Message<String> processEnqueueingResponse(String payload) {
-		synchronized (this) {
-			this.notifyAll();
-		}
-		return new GenericMessage<String>(payload);
-	}
+    @Override
+    public void enqueueDocumentId(String documentId, MessageHandler messageHandler) {
+        this.toRabbitResponse.subscribe(messageHandler);
+        rabbitChannel.send(new GenericMessage<String>(documentId));
+    }
+    
+    @ServiceActivator (inputChannel = "toRabbitResponse", outputChannel="loggingChannel")
+    public Message<String> processEnqueueingResponse(String payload) {
+        synchronized (this) {
+            this.notifyAll();
+        }
+        return new GenericMessage<String>(payload);
+    }
 
 }

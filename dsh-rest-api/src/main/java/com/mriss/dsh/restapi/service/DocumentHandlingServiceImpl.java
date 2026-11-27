@@ -8,25 +8,25 @@ import com.mriss.dsh.data.models.Document;
 
 @Service
 public class DocumentHandlingServiceImpl implements DocumentHandlingService {
-	
-	@Autowired
-	private DocumentDao dao;
+    
+    @Autowired
+    private DocumentDao dao;
 
-	@Override
-	public String storeDocument(Document d) {
-		return dao.storeDocument(d);
-	}
+    @Override
+    public String storeDocument(Document d) {
+        return dao.storeDocument(d);
+    }
 
-	@Override
-	public Document getDocumentByHash(String hash) {
-		return dao.findDocumentByHash(hash);
-	}
+    @Override
+    public Document getDocumentByHash(String hash) {
+        return dao.findDocumentByHash(hash);
+    }
 
-	@Override
-	public Document getDocumentByToken(String token) {
-		Document d = dao.findDocumentByToken(token);
-		return d;
-	}
+    @Override
+    public Document getDocumentByToken(String token) {
+        Document d = dao.findDocumentByToken(token);
+        return d;
+    }
 
-	
+    
 }

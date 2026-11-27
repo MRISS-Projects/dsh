@@ -17,17 +17,17 @@ import org.springframework.scheduling.annotation.EnableAsync;
 @ImportResource(locations = { "classpath:/enqueue-docId-context.xml"})
 @EnableAsync
 public class DshRestApplication extends SpringBootServletInitializer {
-	
-	final static Logger logger = LoggerFactory.getLogger(DshRestApplication.class);
+    
+    final static Logger logger = LoggerFactory.getLogger(DshRestApplication.class);
 
-	public static void main(String[] args) {
-		SpringApplication.run(DshRestApplication.class, args);
-		logger.info("Main application run!!!");
-	}
-	
-	@Override
-	protected SpringApplicationBuilder configure(SpringApplicationBuilder application) {
-		return application.sources(DshRestApplication.class);
-	}
-	
+    public static void main(String[] args) {
+        SpringApplication.run(DshRestApplication.class, args);
+        logger.info("Main application run!!!");
+    }
+    
+    @Override
+    protected SpringApplicationBuilder configure(SpringApplicationBuilder application) {
+        return application.sources(DshRestApplication.class);
+    }
+    
 }

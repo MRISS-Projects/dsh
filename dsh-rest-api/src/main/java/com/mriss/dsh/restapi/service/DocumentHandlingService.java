@@ -9,24 +9,24 @@ import com.mriss.dsh.data.models.Document;
  *
  */
 public interface DocumentHandlingService {
-	
-	/**
-	 * Sores a document at the database
-	 * 
-	 * @param d document to be stored
-	 * @return the database generated unique id of the new stored document
-	 */
-	public String storeDocument(Document d);
-	
-	/**
-	 * Get document by hash code.
-	 * 
-	 * @param hash the documents hash based on its original binary contents
-	 * @return the document with that hash, processed or not; null when
-	 * no document has that hash
-	 */
-	public Document getDocumentByHash(String hash);
-	
-	public Document getDocumentByToken(String token);
+    
+    /**
+     * Sores a document at the database
+     * 
+     * @param d document to be stored
+     * @return the database generated unique id of the new stored document
+     */
+    public String storeDocument(Document d);
+    
+    /**
+     * Get document by hash code.
+     * 
+     * @param hash the documents hash based on its original binary contents
+     * @return the document with that hash, processed or not; null when
+     * no document has that hash
+     */
+    public Document getDocumentByHash(String hash);
+    
+    public Document getDocumentByToken(String token);
 
 }

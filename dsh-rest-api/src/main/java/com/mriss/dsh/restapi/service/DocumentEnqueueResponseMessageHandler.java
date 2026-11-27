@@ -16,44 +16,44 @@ import com.mriss.dsh.data.models.TransitionType;
 @Component
 @Scope(scopeName="prototype")
 public class DocumentEnqueueResponseMessageHandler implements DocumentEnqueueMessageHandler {
-		
-	final static Logger logger = LoggerFactory.getLogger(DocumentEnqueueResponseMessageHandler.class);
-	
-	@Autowired(required = true)
-	private DocumentHandlingService docHandlingService;
-	
-	@Autowired
-	@Qualifier("toRabbitResponse")
-	private SubscribableChannel channel;
-	
-	private Document submittedDocument;
+        
+    final static Logger logger = LoggerFactory.getLogger(DocumentEnqueueResponseMessageHandler.class);
+    
+    @Autowired(required = true)
+    private DocumentHandlingService docHandlingService;
+    
+    @Autowired
+    @Qualifier("toRabbitResponse")
+    private SubscribableChannel channel;
+    
+    private Document submittedDocument;
 
-	@Override
-	public void handleMessage(Message<?> message) throws MessagingException {
-		logger.info("DocumentEnqueueResponseMessageHandler.this(): " + this);
-		logger.info("Processing enqueue process response for message: " + message + ". Document: " + submittedDocument);
-		if (isOk(message)) {
-			submittedDocument.transitionStatus(TransitionType.SUCCESS);
-		} else {
-			submittedDocument.transitionStatus(TransitionType.ERROR);
-		}
-		if (docHandlingService != null) docHandlingService.storeDocument(submittedDocument);
-		if (this.channel != null) this.channel.unsubscribe(this);
-	}
+    @Override
+    public void handleMessage(Message<?> message) throws MessagingException {
+        logger.info("DocumentEnqueueResponseMessageHandler.this(): " + this);
+        logger.info("Processing enqueue process response for message: " + message + ". Document: " + submittedDocument);
+        if (isOk(message)) {
+            submittedDocument.transitionStatus(TransitionType.SUCCESS);
+        } else {
+            submittedDocument.transitionStatus(TransitionType.ERROR);
+        }
+        if (docHandlingService != null) docHandlingService.storeDocument(submittedDocument);
+        if (this.channel != null) this.channel.unsubscribe(this);
+    }
 
-	boolean isOk(Message<?> message) {
-		return ((String) message.getPayload()).indexOf("sent ok") != -1;
-	}
+    boolean isOk(Message<?> message) {
+        return ((String) message.getPayload()).indexOf("sent ok") != -1;
+    }
 
-	@Override
-	public void setDocument(Document document) {
-		logger.info("MessageHandler: " + this);
-		this.submittedDocument = document;
-	}
+    @Override
+    public void setDocument(Document document) {
+        logger.info("MessageHandler: " + this);
+        this.submittedDocument = document;
+    }
 
-	public void setDocHandlingService(DocumentHandlingService docHandlingService) {
-		this.docHandlingService = docHandlingService;
-	}
+    public void setDocHandlingService(DocumentHandlingService docHandlingService) {
+        this.docHandlingService = docHandlingService;
+    }
 
-	
+    
 }

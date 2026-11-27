@@ -4,7 +4,7 @@ import org.springframework.messaging.MessageHandler;
 
 
 public interface DocumentQueueService {
-	
-	public void enqueueDocumentId(String documentId, MessageHandler messageHandler);
+    
+    public void enqueueDocumentId(String documentId, MessageHandler messageHandler);
 
 }

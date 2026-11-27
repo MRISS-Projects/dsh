@@ -27,49 +27,49 @@ import com.mriss.dsh.restapi.service.DocumentSubmissionService;
 @RestController
 @RequestMapping("/v1/dsh/document")
 public class DocumentResource {
-	
-	public static final String TOKEN_NOT_FOUND_MESSAGE = "No token was found with the contents: ";
+    
+    public static final String TOKEN_NOT_FOUND_MESSAGE = "No token was found with the contents: ";
 
-	public static final String TOKEN_NOT_FOUND = "TOKEN_NOT_FOUND";
+    public static final String TOKEN_NOT_FOUND = "TOKEN_NOT_FOUND";
 
-	private final static Logger log = LoggerFactory.getLogger(DocumentResource.class);
-	
-	@Autowired
-	DocumentSubmissionService documentSubmissionService;
-	
-	@Autowired
-	DocumentHandlingService documentHandlingService;
+    private final static Logger log = LoggerFactory.getLogger(DocumentResource.class);
+    
+    @Autowired
+    DocumentSubmissionService documentSubmissionService;
+    
+    @Autowired
+    DocumentHandlingService documentHandlingService;
 
-	@RequestMapping(value = "/submit", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    @RequestMapping(value = "/submit", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     public @ResponseBody TokenDto submitDocument(HttpServletRequest request, @RequestParam("title") String title, @RequestParam("contents") MultipartFile contents)
             throws IllegalStateException, IOException {
-		try {			
-			validateParameters(title, contents);
-			String token = documentSubmissionService.getTokenFromDocument(contents.getInputStream(), title, false);
-			documentSubmissionService.storeDocumentAndQueueForProcessing();
-			return new TokenDto(token, "");
-		} catch (Exception e) {
-			log.error(e.getMessage(), e);
-			return new TokenDto("ERROR", "Error submitting file: " + e.getMessage()); 
-		}
-	}
-	
-	@RequestMapping(value = "/status/{token}", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
-	public @ResponseBody DocumentStatusDto getStatus(HttpServletRequest request, @PathVariable("token") String token) {
-		Document d = documentHandlingService.getDocumentByToken(token);
-		if (d == null) {
-			return new DocumentStatusDto(TOKEN_NOT_FOUND, TOKEN_NOT_FOUND_MESSAGE + token);
-		} else {
-			return new DocumentStatusDto(d.getDocumentStatus().getStatusDescription(), d.getDocumentStatusMessage());
-		}
-	}
+        try {           
+            validateParameters(title, contents);
+            String token = documentSubmissionService.getTokenFromDocument(contents.getInputStream(), title, false);
+            documentSubmissionService.storeDocumentAndQueueForProcessing();
+            return new TokenDto(token, "");
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+            return new TokenDto("ERROR", "Error submitting file: " + e.getMessage()); 
+        }
+    }
+    
+    @RequestMapping(value = "/status/{token}", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+    public @ResponseBody DocumentStatusDto getStatus(HttpServletRequest request, @PathVariable("token") String token) {
+        Document d = documentHandlingService.getDocumentByToken(token);
+        if (d == null) {
+            return new DocumentStatusDto(TOKEN_NOT_FOUND, TOKEN_NOT_FOUND_MESSAGE + token);
+        } else {
+            return new DocumentStatusDto(d.getDocumentStatus().getStatusDescription(), d.getDocumentStatusMessage());
+        }
+    }
 
-	private void validateParameters(String title, MultipartFile contents)
-			throws DocumentSubmissionException {
-		log.info("Document title: " + title);
-		if (StringUtils.isBlank(title) || contents == null) {
-			throw new DocumentSubmissionException("Document title and contents can't be null.");
-		}
-	}
+    private void validateParameters(String title, MultipartFile contents)
+            throws DocumentSubmissionException {
+        log.info("Document title: " + title);
+        if (StringUtils.isBlank(title) || contents == null) {
+            throw new DocumentSubmissionException("Document title and contents can't be null.");
+        }
+    }
 
 }
