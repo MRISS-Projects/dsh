@@ -14,13 +14,15 @@ import org.slf4j.LoggerFactory;
  */
 public class DshDataApplicationTest {
 
-    final static Logger logger = LoggerFactory.getLogger(DshDataApplicationTest.class);
+    static final Logger logger = LoggerFactory.getLogger(DshDataApplicationTest.class);
 
+    /** Logs the start of the class, so the run shows where its output begins. */
     @BeforeAll
     public static void setUp() {
         logger.info("DshDataApplicationTest setup");
     }
 
+    /** Logs the end of the class. */
     @AfterAll
     public static void tearDown() {
         logger.info("DshDataApplicationTest teardown");

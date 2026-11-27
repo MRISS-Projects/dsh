@@ -3,6 +3,8 @@ package com.mriss.dsh.data.document.dao.memory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.mriss.dsh.data.models.Document;
+import com.mriss.dsh.data.models.DocumentStatus;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,17 +16,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.mriss.dsh.data.models.Document;
-import com.mriss.dsh.data.models.DocumentStatus;
-
+/**
+ * Unit tests for {@link InMemoryDocumentDao}: ids, the uniqueness of hashes and tokens, lookups, and
+ * concurrent stores.
+ */
 public class InMemoryDocumentDaoTest {
 
     private InMemoryDocumentDao dao;
 
+    /** Each test starts with an empty store. */
     @BeforeEach
     public void setUp() {
         dao = new InMemoryDocumentDao();
@@ -111,7 +114,7 @@ public class InMemoryDocumentDaoTest {
     }
 
     @Test
-    public void storeDocument_whenAnotherDocumentTakesAStoredIdWithOtherKeys_shouldRejectIt() throws Exception {
+    public void storeDocument_whenAnotherDocumentTakesStoredIdWithOtherKeys_shouldRejectIt() throws Exception {
         Document stored = document("stored");
         String id = dao.storeDocument(stored);
         Document other = document("other");

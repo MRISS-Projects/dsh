@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+/**
+ * Unit tests for {@link Sentence}: equality by value and paragraph, hashing and ordering by score.
+ */
 public class SentenceTest {
 
     @Test
@@ -14,7 +17,7 @@ public class SentenceTest {
         Sentence s1 = new Sentence("test", 0, 1);
         Sentence s2 = new Sentence("test", 0, 1);
         Sentence s3 = new Sentence("test1", 0, 1);
-        Sentence s4 = new Sentence("test", 0, 2);       
+        Sentence s4 = new Sentence("test", 0, 2);
 
         assertEquals(s1.hashCode(), s2.hashCode());
         assertNotEquals(s2.hashCode(), s3.hashCode());
@@ -44,19 +47,19 @@ public class SentenceTest {
         Sentence s1 = new Sentence("test", 0, 1);
         Sentence s2 = new Sentence("test", 0, 1);
         Sentence s3 = new Sentence("test1", 0, 1);
-        Sentence s4 = new Sentence("test", 0, 2);   
-        Sentence s5 = new Sentence(null, 0, 4);
-        Sentence s6 = new Sentence(null, 0, 4);
-        Sentence s7 = new Sentence(null, 0, 1);
+        Sentence s4 = new Sentence("test", 0, 2);
 
         assertEquals(s1, s2);
         assertNotEquals(s2, s3);
         assertNotEquals(s2, s4);
-        
+
         assertFalse(s1.equals(null));
         assertFalse(s1.equals(new Object()));
         assertTrue(s1.equals(s1));
-        
+
+        Sentence s5 = new Sentence(null, 0, 4);
+        Sentence s6 = new Sentence(null, 0, 4);
+        Sentence s7 = new Sentence(null, 0, 1);
         assertTrue(s5.equals(s6));
         assertFalse(s7.equals(s1));
         assertFalse(s1.equals(s7));

@@ -1,13 +1,24 @@
 package com.mriss.dsh.data.models;
 
+/**
+ * A sentence extracted from a document, with its relevance score and the paragraph it belongs to.
+ * Two sentences are equal when their values and paragraphs are; they order by descending score.
+ */
 public class Sentence implements Comparable<Sentence> {
-    
+
     private String value;
-    
+
     private double score;
-    
+
     private int paragraph;
-    
+
+    /**
+     * Creates a sentence.
+     *
+     * @param value the sentence itself
+     * @param score its relevance in the document, higher meaning more relevant
+     * @param paragraph the paragraph of the document it belongs to
+     */
     public Sentence(String value, double score, int paragraph) {
         this.value = value;
         this.score = score;
@@ -37,20 +48,26 @@ public class Sentence implements Comparable<Sentence> {
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
+        if (this == obj) {
             return true;
-        if (obj == null)
+        }
+        if (obj == null) {
             return false;
-        if (getClass() != obj.getClass())
+        }
+        if (getClass() != obj.getClass()) {
             return false;
+        }
         Sentence other = (Sentence) obj;
-        if (paragraph != other.paragraph)
+        if (paragraph != other.paragraph) {
             return false;
+        }
         if (value == null) {
-            if (other.value != null)
+            if (other.value != null) {
                 return false;
-        } else if (!value.equals(other.value))
+            }
+        } else if (!value.equals(other.value)) {
             return false;
+        }
         return true;
     }
 
@@ -65,6 +82,4 @@ public class Sentence implements Comparable<Sentence> {
         return SentenceSorter.getInstance().compare(this, o);
     }
 
-    
-    
 }

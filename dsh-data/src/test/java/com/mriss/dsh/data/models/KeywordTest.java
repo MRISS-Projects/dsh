@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+/**
+ * Unit tests for {@link Keyword}: equality by value, hashing and ordering by score.
+ */
 public class KeywordTest {
 
     @Test
@@ -32,22 +35,21 @@ public class KeywordTest {
     public void testEqualsObject() {
         Keyword k1 = new Keyword("test", 0);
         Keyword k2 = new Keyword("test", 0);
-        Keyword k3 = new Keyword("test1", 0);
-        Keyword k4 = new Keyword(null, 0);
-        
+
         assertEquals(k1, k2);
         assertTrue(k1.equals(k2));
         assertTrue(k1.equals(k1));
-        
+
+        Keyword k3 = new Keyword("test1", 0);
         assertNotEquals(k1, k3);
         assertNotEquals(k2, k3);
-        
+
         assertNotEquals(k1, null);
         assertNotEquals(k1, new Object());
-        
+
+        Keyword k4 = new Keyword(null, 0);
         assertEquals(k4, k4);
         assertFalse(k4.equals(k1));
-
     }
 
     @Test

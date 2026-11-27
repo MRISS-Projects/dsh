@@ -1,11 +1,21 @@
 package com.mriss.dsh.data.models;
 
+/**
+ * A keyword extracted from a document, with its relevance score. Two keywords are equal when their
+ * values are; they order by descending score.
+ */
 public class Keyword implements Comparable<Keyword> {
-    
+
     private String value;
-    
+
     private double score;
-    
+
+    /**
+     * Creates a keyword.
+     *
+     * @param value the keyword itself
+     * @param score its relevance in the document, higher meaning more relevant
+     */
     public Keyword(String value, double score) {
         this.value = value;
         this.score = score;
@@ -29,18 +39,23 @@ public class Keyword implements Comparable<Keyword> {
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
+        if (this == obj) {
             return true;
-        if (obj == null)
+        }
+        if (obj == null) {
             return false;
-        if (getClass() != obj.getClass())
+        }
+        if (getClass() != obj.getClass()) {
             return false;
+        }
         Keyword other = (Keyword) obj;
         if (value == null) {
-            if (other.value != null)
+            if (other.value != null) {
                 return false;
-        } else if (!value.equals(other.value))
+            }
+        } else if (!value.equals(other.value)) {
             return false;
+        }
         return true;
     }
 

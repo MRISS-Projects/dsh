@@ -2,6 +2,9 @@ package com.mriss.dsh.data.models;
 
 import java.util.Comparator;
 
+/**
+ * Orders keywords by descending score. A singleton: {@link #getInstance()}.
+ */
 public class KeywordSorter implements Comparator<Keyword> {
 
     private static final KeywordSorter INSTANCE = new KeywordSorter();
