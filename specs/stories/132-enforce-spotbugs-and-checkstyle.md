@@ -1,0 +1,631 @@
+---
+issue: 132
+slug: enforce-spotbugs-and-checkstyle
+parent_branch: DEVELOP
+wave: 1
+milestone: 0.4.0-SNAPSHOT
+---
+
+# Story 132 — Enforce SpotBugs and Checkstyle in the build and publish their reports
+
+## 1. Story
+
+**As a** DSH developer, human or agent
+**I want** SpotBugs and Checkstyle to run on every build, fail it on violations, and publish their
+reports on the Maven site
+**So that** defects and style drift are caught in the PR where they are introduced, rather than
+found later by reading code, before Wave 1's interface extraction and the Spring Boot upgrade start
+moving large amounts of it
+
+## 2. Context
+
+- Wave: 1 (`specs/product/PRD.md` §4). `#132` has no fixed step in the wave's order of work, but it
+  lands before tasks 9 and 10, so that the new `dsh-data` code is written to the analysers' rules,
+  and before `#148`, because it changes the build. DSH milestone `0.4.0-SNAPSHOT`.
+- Issue: [#132](https://github.com/MRISS-Projects/dsh/issues/132), label `enhancement`.
+- Parent branch: `DEVELOP`, at `e601d0765` when this spec was written. The task branch is
+  `issue-132-enforce-spotbugs-and-checkstyle`.
+- The issue predates `#177` and `#167`. Its "38 production source files" and its affected modules
+  `dsh-solr` and `dsh-doc-indexer-worker` are stale: today only `dsh-data` (11 files) and
+  `dsh-rest-api` (14 files) have production sources, 25 files, with 24 test files beside them.
+  `dsh-doc-indexer`, the two extractors, `dsh-test-dataset` and `dsh-coverage-report` have none.
+
+### 2.1 What exists today
+
+- Neither analyser appears anywhere in DSH or in parent-poms. `java-conventions.md`, "Code Style",
+  says "Follow Google Java Style Guide" and "Maximum line length: 120 characters". Nothing enforces
+  either, and the code does not follow Google's indentation: 23 of the 25 production files indent
+  with tabs.
+- Every file in DSH's index is LF already (`git ls-files --eol`: 259 `i/lf`, 23 binary, 4 empty).
+  There is no `.gitattributes`. The owner's checkout has `core.autocrlf=input`, which keeps LF on
+  checkout, but nothing guarantees it for another contributor or a file written outside git.
+- parent-poms `master` is `3.12.0-SNAPSHOT` with nothing on it since the 3.11.2 release
+  (`80bf92de`). Its milestone `3.12.0-SNAPSHOT` holds `parent-poms#90` and `#109`.
+- No other active repository inherits parent-poms: `radio` has no parent, and
+  `mail-processor-service` is pinned to 3.6.3. Turning the checks on in `products` breaks nobody
+  else.
+
+### 2.2 The probe, 2026-11-20
+
+Both analysers were run once over a clean build of `DEVELOP`, report-only, before this spec was
+written. Logs in `.logs/` (not committed).
+
+**SpotBugs**, effort Max: 27 findings at threshold Low, **19 at threshold Medium**:
+
+| Module | Class | Pattern | Count |
+|---|---|---|---|
+| dsh-data | `Document` | `CT_CONSTRUCTOR_THROW` | 5 |
+| dsh-data | `Document` | `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` | 2 |
+| dsh-data | `Document` | `FS_BAD_DATE_FORMAT_FLAG_COMBO` | 1 |
+| dsh-data | `KeywordSorter`, `SentenceSorter` | `SING_SINGLETON_GETTER_NOT_SYNCHRONIZED` | 2 |
+| dsh-data | `KeywordSorter`, `SentenceSorter` | `CO_COMPARETO_INCORRECT_FLOATING` | 2 |
+| dsh-rest-api | `DocumentSubmissionServiceImpl` | `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | 1 |
+| dsh-rest-api | `DocumentSubmissionServiceImpl`, `DocumentQueueServiceImpl` | `NN_NAKED_NOTIFY` | 2 |
+| dsh-rest-api | `DocumentSubmissionException` | `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` | 2 |
+| dsh-rest-api | `DocumentEnqueueResponseMessageHandler`, `DocumentSubmissionServiceImpl` | `EI_EXPOSE_REP2` | 2 |
+
+Three of them are real defects, not style:
+
+- `Document` builds its token prefix with `new SimpleDateFormat("YYYYMMdd")`. `YYYY` is the
+  week-based year, so a document submitted on 2024-12-30 gets the prefix `20251230`.
+- `KeywordSorter.getInstance()` and `SentenceSorter.getInstance()` initialise a static field lazily
+  without synchronisation.
+- `DocumentSubmissionServiceImpl` writes `storeDocument` and `document` on the request thread and
+  reads them in an `@Async` method on an executor thread, with no happens-before edge.
+
+**Checkstyle**, Google's ruleset (`google_checks.xml` of Checkstyle 9.3):
+
+- As shipped, over main sources: 1,591 findings, of which 1,419 are `FileTabCharacter` and
+  `Indentation`.
+- With the ruleset this story adopts (§3.1: indentation 4, line length 120), over a copy of the code
+  with tabs expanded to four spaces: **0 indentation findings, 149 in main sources and 126 in test
+  sources, 275 in all**. The largest groups are `CustomImportOrder` (104), `NeedBraces` (40),
+  Javadoc rules (73) and `LineLength` (19).
+
+The Sun ruleset was also run, 665 findings over main sources, dominated by `FinalParameters`,
+`DesignForExtension` and `JavadocVariable`. It is not adopted (§3.2).
+
+## 3. Design
+
+### 3.1 Decisions agreed with the owner on 2026-11-20
+
+1. **Checkstyle: Google's ruleset, except indentation, which is four spaces.** No tabs. Line length
+   120, as `java-conventions.md` already says.
+2. **Line endings are always LF.**
+3. **parent-poms goes as a hotfix, 3.11.3, carrying only this story's upstream issue.** The
+   precedent is 3.11.1 (`efe85b4e`) and 3.11.2 (`4e0aa3b3`): `master` is re-versioned to the hotfix
+   `SNAPSHOT`, not branched.
+4. **The ruleset ships in a new parent-poms jar module** (option 1 of three). Google's built-in
+   `google_checks.xml` hard-codes two-space indentation and no property overrides it, so a ruleset
+   of our own is needed, and a jar is how Maven shares one.
+5. **Defaults the owner accepted:** plugin versions and configuration live in parent-poms
+   `products`; Checkstyle fails on any finding and checks main and test sources; SpotBugs runs at
+   effort Max, threshold Medium, main sources only; existing findings are fixed, not baselined; the
+   tab conversion is one whitespace-only commit listed in `.git-blame-ignore-revs`; LF is enforced
+   by a Checkstyle rule for Java and by `.gitattributes` for every text file.
+
+### 3.2 Approaches considered
+
+| Approach | Trade-off | Verdict |
+|---|---|---|
+| A ruleset jar in parent-poms, loaded from the plugins' classpath | One more module and artifact; versioned and released with parent-poms | **Chosen** |
+| Google's file unchanged, indentation and tab checks suppressed | No indentation enforcement at all; the suppression file still needs a way to reach DSH | Rejected |
+| `configLocation` as a raw GitHub URL into parent-poms | Network at build time; not tied to the release; works against `parent-poms#92`, the offline repository | Rejected |
+| Sun's ruleset instead of Google's | 665 findings, mostly rules that fight Spring idioms; contradicts `java-conventions.md` | Rejected |
+
+**The version reference was probed** (2026-11-20, a throwaway three-module reactor). The ruleset
+jar is a reactor module that inherits the root's version, and `products` names it with a **literal**
+version. parent-poms' release (`deploy.yml`) runs `versions:set -N` at the root, then
+`versions:update-parent` and a `sed` on each child's `<parent>`, then `versions:set -N` again to the
+next `SNAPSHOT`. The probe shows the first `versions:set -N` rewrites the literal reference to the
+release version, so the deployed `products` names the released jar, and the final one moves it to
+the next `SNAPSHOT`. **No change to `deploy.yml` is needed.** A property or `${project.version}`
+would not work: either is interpolated in the consumer, where it is DSH's own version.
+
+### 3.3 Upstream: parent-poms
+
+The issue to open in `MRISS-Projects/parent-poms`, label `task`, milestone `3.11.3-SNAPSHOT` (to be
+created, on the owner's go):
+
+> **Ship a shared Checkstyle ruleset and enforce Checkstyle and SpotBugs in products**
+>
+> Add a `build-tools` jar module holding a Checkstyle ruleset derived from Checkstyle's
+> `google_checks.xml`: indentation of four spaces, line length 120, every finding an error, and
+> LF line endings required. In `products/pom.xml`, bind `checkstyle:check` and `spotbugs:check` to
+> `verify`, failing the build on any finding, and add both reports to `<reporting>`. Checkstyle
+> covers main and test sources; SpotBugs runs at effort Max, threshold Medium, on main sources.
+> A consumer suppresses a finding in an optional file at its module root, with a reason.
+>
+> DSH is the only product on the current `products`; `mail-processor-service` is pinned to 3.6.3.
+> Asked for by `MRISS-Projects/dsh#132`. Ships alone in hotfix 3.11.3, released when DSH is green
+> against it.
+
+The change:
+
+- **Re-version** the POMs at `3.12.0-SNAPSHOT` to `3.11.3-SNAPSHOT`, by hand, as `4e0aa3b3` did, not
+  with `set-version.sh` (its `release:update-versions` also moves the independently released
+  modules' parents and reformats every POM).
+- **`build-tools/`**, a new root-level jar module, parent `mriss-parent`, no `<version>` of its own,
+  listed in the root `<modules>` **before** `products`, so that the release's recursion deploys it
+  first. It holds one resource, `mriss/checkstyle.xml`, and no Java. Its site descriptor and any
+  other files the release's per-module `site-deploy` needs follow the `framework` module.
+- **The ruleset**, `build-tools/src/main/resources/mriss/checkstyle.xml`, is Checkstyle's own
+  `google_checks.xml` **from the Checkstyle version the plugin is configured with**, with exactly
+  these changes, each marked by a comment:
+  - `Indentation`: `basicOffset` 4, `braceAdjustment` 0, `caseIndent` 4, `throwsIndent` 8,
+    `lineWrappingIndentation` 8, `arrayInitIndent` 4.
+  - `LineLength`: `max` 120.
+  - The checker's default `severity`: `error`.
+  - Added: `NewlineAtEndOfFile` with `lineSeparator` `lf`, and a `RegexpMultiline` whose `format`
+    is `\r` and whose message says the file has a CR line ending.
+  - Google's `SuppressionFilter` and `SuppressWarningsFilter` stay. The filter's file property is
+    expanded by the plugin (below) to the module's optional `checkstyle-suppressions.xml`.
+- **Root `pom.xml`**, `<properties>`, beside the other plugin versions: the
+  `maven-checkstyle-plugin` version, the `com.puppycrawl.tools:checkstyle` version and the
+  `spotbugs-maven-plugin` version. The builder takes the latest releases on Maven Central that run
+  on Java 17 and records them in §7.
+- **`products/pom.xml`**:
+  - `pluginManagement`: `maven-checkstyle-plugin` with two dependencies, `checkstyle` at its
+    property and `com.mriss:build-tools` at the literal `3.11.3-SNAPSHOT`, with a comment saying why
+    the literal (§3.2). Configuration: `configLocation` `mriss/checkstyle.xml`,
+    `includeTestSourceDirectory` true, `consoleOutput` true, `failOnViolation` true,
+    `violationSeverity` `error`, and the `propertyExpansion` that points the suppression filter at
+    `${project.basedir}/checkstyle-suppressions.xml`. `spotbugs-maven-plugin` with `effort` `Max`,
+    `threshold` `Medium`, `includeTests` false, `failOnError` true.
+  - `plugins`: both plugins' `check` goals bound to `verify`.
+  - A profile activated by `<file><exists>${basedir}/spotbugs-exclude.xml</exists></file>` that sets
+    SpotBugs' `excludeFilterFile` to that file. Without the profile, a missing file would fail every
+    module that has nothing to suppress.
+  - `<reporting>`: the Checkstyle `checkstyle` report and the SpotBugs `spotbugs` report. A
+    `<reporting>` plugin cannot declare dependencies; Maven applies the build section's
+    dependencies of the same plugin to the report, which is what makes `mriss/checkstyle.xml`
+    resolvable there. Verified by AC002, not assumed.
+- **parent-poms' own process applies** (`parent-poms-specs-on-master`): a task branch off `master`,
+  a spec at `specs/<n>-shared-checkstyle-ruleset.md` laid out as `specs/114-spring-boot-4-1-1.md`
+  is, with this section as its design, then a pull request.
+
+**No snapshot deploy.** DSH validates against the `SNAPSHOT` installed locally by `mvn -B install`
+in parent-poms. DSH's pull request builds against the released 3.11.3 from its first CI run (§3.7),
+as `#120`'s did against 3.11.2.
+
+### 3.4 DSH: line endings and the tab conversion
+
+1. **`.gitattributes`** at the root: `* text=auto eol=lf`, plus `binary` for the binary types the
+   repository holds (`*.pdf`, `*.jpg`, `*.png`, `*.jar`, and whatever else `git ls-files --eol`
+   lists as `-text`). `git add --renormalize .` afterwards must change nothing, since the index is
+   already LF; the commit records that it did not.
+2. **The tab conversion**, one commit touching only whitespace: every tracked `*.java`, main and
+   test, has each tab replaced to four-column stops (`expand -t4` semantics). `git diff -w` of the
+   commit is empty, and the commit message says so. POMs, XML and other files keep their
+   indentation; Checkstyle reads only Java.
+3. **`.git-blame-ignore-revs`** at the root, a separate commit naming the conversion's SHA, with a
+   comment line saying what it is. GitHub's blame view reads the file by that name; a local
+   `git blame` needs `git config blame.ignoreRevsFile .git-blame-ignore-revs`, which
+   `java-conventions.md` mentions (§3.6).
+
+### 3.5 DSH: the findings
+
+The 19 SpotBugs findings and the 275 Checkstyle findings are fixed, except where a fix would be
+wrong. A suppression goes in the module's `spotbugs-exclude.xml` or `checkstyle-suppressions.xml`,
+each entry preceded by an XML comment stating its reason. The expected dispositions:
+
+| Finding | Disposition |
+|---|---|
+| `FS_BAD_DATE_FORMAT_FLAG_COMBO`, `Document` | **Fix, test first.** The prefix becomes calendar year: `java.time` with `yyyyMMdd` (or `BASIC_ISO_DATE`), extracted to a package-private method taking a `LocalDate`. The red test: 2024-12-30 gives `20241230`, not `20251230` |
+| `SING_SINGLETON_GETTER_NOT_SYNCHRONIZED` ×2 | **Fix.** `private static final` instance, initialised eagerly. Clears `LI_LAZY_INIT_STATIC` too |
+| `CO_COMPARETO_INCORRECT_FLOATING` ×2 | **Fix.** `Double.compare(o2.getScore(), o1.getScore())`, descending as today. Differs from today only for `NaN` and `-0.0`; the existing sorter tests are the evidence |
+| `CT_CONSTRUCTOR_THROW` ×5, `Document` | **Fix.** `Document` becomes `final`; nothing extends or mocks it (checked) |
+| `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `Document` | **Fix.** Defensive copies of the `byte[]` contents in and out |
+| `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | **Fix.** `storeDocument` and `document` become `volatile` |
+| `NN_NAKED_NOTIFY` ×2 | **Fix.** Delete both `synchronized (this) { this.notifyAll(); }` blocks. No thread waits on either monitor: the only `wait` calls are in `DocumentResourceIT`, on the test's own instance, as timed sleeps |
+| `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `DocumentSubmissionException` | **Suppress.** The exception carries the document to the handler by design |
+| `EI_EXPOSE_REP2`, `DocumentEnqueueResponseMessageHandler`, `DocumentSubmissionServiceImpl` | **Suppress.** Each stores a collaborator it is given to update, by design |
+| Checkstyle, all 275 | **Fix.** Import order, braces, Javadoc, line length, names. A Javadoc finding is fixed with a real comment, not a placeholder |
+
+That is 4 SpotBugs suppressions expected and none for Checkstyle. A disposition may change during
+the build, if the fix proves wrong; §7 records each change and the final count, which AC005 needs.
+The SpotBugs fixes in `dsh-rest-api` touch code that Wave 2 task 1 rewrites, and are kept minimal
+for that reason.
+
+### 3.6 DSH: the build and the documents
+
+- **Root `pom.xml`**: the parent becomes `3.11.3-SNAPSHOT` while building, and `3.11.3` at §3.7's
+  re-pin, with a comment in the style of the current one. No SpotBugs or Checkstyle configuration is
+  declared in any DSH POM (AC003). The suppression files are the only DSH-side configuration.
+- **`.github/copilot/rules/java-conventions.md`**, "Code Style" (AC006): Google Java Style except
+  indentation, four spaces and no tabs; line length 120; LF line endings. Then: both checks run at
+  `verify` and fail the build; their configuration is inherited from parent-poms (`build-tools`'s
+  `mriss/checkstyle.xml`, and `products/pom.xml`), so grepping DSH will not find it; a finding is
+  suppressed only in the module's `checkstyle-suppressions.xml` or `spotbugs-exclude.xml`, with an
+  XML comment giving the reason, never by weakening the shared ruleset; `checkstyle.skip` and
+  `spotbugs.skip` exist but no gate may be run with them; and the `blame.ignoreRevsFile` setting.
+- **`CLAUDE.md`**, "Quality gates": one sentence after gate 2's inheritance note, saying Checkstyle
+  and SpotBugs are also bound to `verify`, inherited from parent-poms, with a pointer to
+  `java-conventions.md`. "Commands": the `-U` paragraph names 3.11.3 and `#132`.
+- **`docs/devops/README.md`**, "Parent POM": the pin is `products:3.11.3` since `#132`, with the
+  release date.
+
+### 3.7 The release and the re-pin
+
+The order, each step needing the owner's go where it is the owner's:
+
+1. parent-poms is built and installed locally at `3.11.3-SNAPSHOT`; DSH builds green against it.
+2. Step 5's local review covers the DSH diff and the parent-poms diff, and finishes, and the owner
+   triages its findings.
+3. The owner merges the parent-poms pull request and closes its issue; milestone `3.11.3-SNAPSHOT`
+   has nothing open.
+4. The milestone is renamed `3.11.3`, on the owner's go.
+5. parent-poms `deploy.yml` is dispatched with `release_type: releases`, on the owner's go and only
+   when no review touching parent-poms is running. It tags `mriss-parent-3.11.3` and moves `master`
+   back to `3.12.0-SNAPSHOT`. The released `products-3.11.3.pom` is checked to name
+   `build-tools` `3.11.3`, and `master`'s to name `3.12.0-SNAPSHOT`: §3.2's probe, confirmed on the
+   real release.
+6. DSH re-pins to `3.11.3`; gate 1 runs again against the released parent.
+7. Step 6 pushes; the pull request's CI builds against the release from its first run.
+
+### 3.8 Out of scope
+
+- PMD, Error Prone, SonarQube, any other analyser. Changing the coverage gate.
+- Checkstyle in an IDE, a pre-commit hook, or an `.editorconfig`.
+- Indentation of POMs, XML, YAML and scripts. `dsh-rest-api/pom.xml` keeps its tabs.
+- `.gitattributes` in parent-poms or any other repository.
+- Rolling the checks out to other products; only DSH's compliance is in scope.
+- Rewriting the AMQP submission flow beyond §3.5's fixes: Wave 2 task 1.
+
+### 3.9 Risks
+
+- **The report may not resolve the ruleset.** If the build section's plugin dependencies do not
+  reach `<reporting>` on this Maven and site-plugin line, the Checkstyle report fails to load
+  `mriss/checkstyle.xml`. Fallback: the report's `configLocation` points at the file `check`
+  writes, `${project.build.directory}/checkstyle-checker.xml`. AC002 decides.
+- **The release's per-module `site-deploy` may need files the new module lacks.** Mitigated by
+  copying `framework`'s site files; seen at the latest in step 5 of §3.7, which is why the released
+  POMs are inspected there.
+- **A released 3.11.3 is frozen.** A defect found afterwards needs 3.11.4. Hence the release waits
+  for step 5's review.
+- **parent-poms `master` stays at `3.11.3-SNAPSHOT`** until the release; `#90` and `#109` wait, as
+  for 3.11.1 and 3.11.2.
+- **The tab conversion collides with open branches.** None is open against `DEVELOP` today besides
+  this one; the conversion is the first DSH code commit, so anything that branches later starts
+  from it.
+- **Checks on `pom`-packaged modules.** Both `check` goals run on DSH's aggregator POMs and on
+  parent-poms' own `products`. Each must pass or skip cleanly with no sources; the first parent-poms
+  build shows it.
+
+### 3.10 Follow-ups
+
+None planned. A disposition in §3.5 that turns into a larger change becomes a new DSH issue, put to
+the owner before it is opened.
+
+## 4. Acceptance criteria and verification
+
+| AC | Check | Expected | Where |
+|---|---|---|---|
+| AC001 | A deliberate violation of each kind in `dsh-data`, one at a time: a tab in a Java file, a CRLF line ending, and a `SimpleDateFormat("YYYY…")`; then each removed | each fails `mvn -B clean install` at `checkstyle:check` or `spotbugs:check`; green once removed. Not committed; recorded in §7 | §7 |
+| AC002 | `mvn -B site` over the reactor (or `-pl dsh-data,dsh-rest-api`) | `target/site/checkstyle.html` and `target/site/spotbugs.html` in both modules, each listing zero violations | §7 |
+| AC003 | DSH's POMs grepped for `checkstyle` and `spotbugs`; the root `<parent>` | no plugin configuration; parent `products:3.11.3`, released | §7 |
+| AC004 | `mvn -B clean install` against the released 3.11.3 | `maven exit=0`; `jacoco:check` and the coverage-data guard pass in every module | §7 |
+| AC005 | `checkstyle-suppressions.xml` and `spotbugs-exclude.xml` in each module | every entry carries a reason; the total recorded in §7 | §7 |
+| AC006 | The diff of `java-conventions.md` | §3.6's content | diff |
+
+Gate 3 does not apply: no external-system or REST entry-point code changes behaviour. The
+`DocumentSubmissionServiceImpl` and `DocumentQueueServiceImpl` edits are a memory-visibility fix
+and the removal of dead `notifyAll` calls. Gate 3 is run anyway, once, before step 5, because they
+sit on the AMQP path: `mvn -B clean verify -DintegrationTests -pl dsh-rest-api -amd`.
+
+## 5. Files to change
+
+| Repository | File | Change |
+|---|---|---|
+| parent-poms | the eight POMs at `3.12.0-SNAPSHOT` | re-version to `3.11.3-SNAPSHOT` |
+| parent-poms | `pom.xml` | `<modules>`, three version properties |
+| parent-poms | `build-tools/pom.xml`, `build-tools/src/main/resources/mriss/checkstyle.xml`, site files | new |
+| parent-poms | `products/pom.xml` | §3.3 |
+| parent-poms | `specs/<n>-shared-checkstyle-ruleset.md` | its spec |
+| dsh | `.gitattributes`, `.git-blame-ignore-revs` | new, §3.4 |
+| dsh | every tracked `*.java` | tab conversion, §3.4 |
+| dsh | `Document.java`, `KeywordSorter.java`, `SentenceSorter.java`, their tests | §3.5 |
+| dsh | `DocumentSubmissionServiceImpl.java`, `DocumentQueueServiceImpl.java`, their tests | §3.5 |
+| dsh | the Java files Checkstyle flags | §3.5 |
+| dsh | `dsh-rest-api/spotbugs-exclude.xml` (and any other suppression file needed) | new, §3.5 |
+| dsh | `pom.xml` | parent pin, §3.6 |
+| dsh | `java-conventions.md`, `CLAUDE.md`, `docs/devops/README.md` | §3.6 |
+| dsh | `specs/stories/132-enforce-spotbugs-and-checkstyle.md` | this spec, §7 filled in |
+
+## 6. Implementation plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:executing-plans. Steps use checkbox
+> (`- [ ]`) syntax. Tasks run in order.
+
+**Goal:** DSH builds with Checkstyle and SpotBugs enforced at `verify` and reported on its site, both
+configured in parent-poms 3.11.3, with every existing finding fixed or suppressed with a reason.
+
+**Architecture:** the upstream change first, installed locally. Then DSH in green steps: LF, the tab
+conversion, the findings module by module against the local `SNAPSHOT`, the documents. The release
+and the re-pin come after step 5's review.
+
+**Tech stack:** Maven 3.9.16, Java 17, maven-checkstyle-plugin and Checkstyle, spotbugs-maven-plugin
+(versions chosen in Task 2 and recorded in §7), Spring Boot 4.1.1, JUnit Jupiter, Mockito.
+
+**Spec:** this file.
+
+### Global constraints
+
+- Every Maven run is logged to `.logs/` with its exit code reported (`CLAUDE.md`, "Always log local
+  Maven runs"). Never pipe `mvn` into `tail`. Maven is `~/apps/apache-maven-3.9.16`, JDK 17 is
+  `~/apps/jdk-17.0.20.1+1` (set `JAVA_HOME` and `PATH` per command; the default `java` is 24); the
+  local repository is `D:\.m2\repository`.
+- Commands run in Git Bash. markdownlint needs `PATH="$HOME/apps/node-v24.21.0-win-x64:$PATH"`.
+- Java files are four-space indented from Task 4 on. POMs keep theirs (parent-poms four spaces,
+  `dsh-rest-api/pom.xml` tabs).
+- The plugins' `failOnViolation` and `failOnError` are set explicitly in `products`, so
+  `-Dcheckstyle.failOnViolation=false` and the like have no effect; a red run stops at the first
+  failing module. Never pass `-Dcheckstyle.skip`, `-Dspotbugs.skip`, `-Denforcer.skip=true` or
+  `-Dcoverage.data.check.skip` to a gate.
+- The shared ruleset is never weakened to make DSH pass. A finding is fixed, or suppressed in the
+  module's file with an XML comment giving the reason (§3.5).
+- DSH commits are `build(#132): …`, `fix(#132): …`, `style(#132): …`, `test(#132): …` and
+  `docs(#132): …`; parent-poms commits use its issue number. Each ends with the session's
+  attribution lines. Commits stage named files, never `git add -A`. Nothing is pushed in DSH before
+  §3.7 step 7. Claude neither merges a pull request, nor closes an issue, nor dispatches a release
+  without the owner's go.
+
+### Review focus
+
+The conditions the spec implies that no unit test exercises, most likely to bite first. Each is
+pinned by the step named.
+
+1. **A clone made with `core.autocrlf=true`** must still check out LF, or Checkstyle fails every
+   Java file on that machine. Task 3 step 3.
+2. **A module with nothing to analyse or suppress** (the aggregators, `dsh-doc-indexer`, the
+   extractors, `dsh-test-dataset`, `dsh-coverage-report`, and parent-poms' own `products`) must
+   pass `verify`, with SpotBugs' exclude profile inactive. Task 2 step 6 and Task 9 step 1.
+3. **The site report must load `mriss/checkstyle.xml`** through the build section's dependency
+   (§3.9). Task 9 step 3.
+4. **`Document`'s contents must not be shared** with the array passed in or the array handed out.
+   Task 6 step 5.
+5. **The released `build-tools` jar must resolve from GitHub Packages** with nothing cached, or the
+   pull request's CI fails where the local build passed. Task 10 step 2.
+
+### Task 1: Baseline
+
+- [ ] **Step 1:** Gate 1 on the untouched branch:
+
+  ```bash
+  mkdir -p .logs
+  export JAVA_HOME="$HOME/apps/jdk-17.0.20.1+1" PATH="$HOME/apps/jdk-17.0.20.1+1/bin:$PATH"
+  mvn -B clean install > .logs/mvn-clean-install-baseline.log 2>&1 &
+  MVN_PID=$!
+  echo "Monitor with:  tail -f .logs/mvn-clean-install-baseline.log"
+  wait $MVN_PID; echo "maven exit=$?"
+  ```
+
+  Expected: `maven exit=0`.
+- [ ] **Step 2:** Record each module's surefire total in §7:
+  `grep -E '^\[(INFO|WARNING|ERROR)\] (Building |Tests run: [0-9]+)' .logs/mvn-clean-install-baseline.log | grep -v ' - in '`.
+
+### Task 2: Upstream, parent-poms
+
+Run in `C:/Users/marce/github/parent-poms`. The issue and the milestone are created only on the
+owner's go, which approves §3.3's text.
+
+**Files:** the eight POMs at `3.12.0-SNAPSHOT`; `pom.xml`; `build-tools/pom.xml`;
+`build-tools/src/main/resources/mriss/checkstyle.xml`; `build-tools`'s site files;
+`products/pom.xml`; `specs/<n>-shared-checkstyle-ruleset.md`.
+
+- [ ] **Step 1:** Create milestone `3.11.3-SNAPSHOT`
+  (`gh api repos/MRISS-Projects/parent-poms/milestones -f title=3.11.3-SNAPSHOT`), then open
+  §3.3's issue in it:
+
+  ```bash
+  gh issue create -R MRISS-Projects/parent-poms --label task --milestone 3.11.3-SNAPSHOT \
+    --title "Ship a shared Checkstyle ruleset and enforce Checkstyle and SpotBugs in products" \
+    --body-file "$BODY"
+  ```
+
+  `$BODY` is a scratchpad file holding §3.3's quoted body with the blockquote markers removed.
+  Write the issue number into §3.3 and §5 of this spec.
+- [ ] **Step 2:** `git checkout master && git pull && git checkout -b issue-<n>-shared-checkstyle-ruleset`.
+  Write the spec in `specs/114-spring-boot-4-1-1.md`'s layout: header table (issue, milestone
+  `3.11.3-SNAPSHOT`, branch, "Asked for by `MRISS-Projects/dsh#132`"), goal, what is true today,
+  §3.2's probe and §3.3 as the design, ACs, tasks. Commit `docs(#<n>): spec for the shared
+  Checkstyle ruleset`.
+- [ ] **Step 3:** Re-version the eight POMs at `3.12.0-SNAPSHOT` to `3.11.3-SNAPSHOT` by hand.
+  `git grep -n '3\.12\.0-SNAPSHOT' -- '*.xml'` returns nothing afterwards. Commit
+  `build(#<n>): re-version master to 3.11.3-SNAPSHOT for the hotfix line`, its message saying why
+  not `set-version.sh`, as `efe85b4e`'s does.
+- [ ] **Step 4:** Choose the versions: the latest `maven-checkstyle-plugin`,
+  `com.puppycrawl.tools:checkstyle` and `com.github.spotbugs:spotbugs-maven-plugin` on Maven
+  Central that run on Java 17. Extract `google_checks.xml` from that Checkstyle jar and write
+  `mriss/checkstyle.xml` from it with exactly §3.3's changes, each marked by a comment. Note the
+  name of the property Google's `SuppressionFilter` reads; `products`' `propertyExpansion` sets it.
+- [ ] **Step 5:** Add `build-tools` (module listed before `products`), the three version properties
+  and `products`' configuration, profile and `<reporting>` entries, as §3.3 says, with the literal
+  `3.11.3-SNAPSHOT` and its comment.
+- [ ] **Step 6:** Install, then inspect:
+
+  ```bash
+  mvn -B clean install > .logs/mvn-clean-install.log 2>&1 &
+  MVN_PID=$!
+  echo "Monitor with:  tail -f .logs/mvn-clean-install.log"
+  wait $MVN_PID; echo "maven exit=$?"
+  unzip -l /d/.m2/repository/com/mriss/build-tools/3.11.3-SNAPSHOT/build-tools-3.11.3-SNAPSHOT.jar | grep mriss/checkstyle.xml
+  grep -n -A2 '<artifactId>build-tools</artifactId>' /d/.m2/repository/com/mriss/mriss-parent/products/3.11.3-SNAPSHOT/products-3.11.3-SNAPSHOT.pom
+  ```
+
+  Expected: `maven exit=0`, with `checkstyle:check` and `spotbugs:check` on `products` passing or
+  skipping; the jar lists the ruleset; the POM names `build-tools` at `3.11.3-SNAPSHOT`. Commit
+  `build(#<n>): ship the shared Checkstyle ruleset and enforce both analysers in products`.
+- [ ] **Step 7:** Push and open the pull request into `master` after the owner approves its text.
+  Its merge is needed only by §3.7 step 3.
+
+### Task 3: LF line endings (§3.4)
+
+**Files:** `.gitattributes`.
+
+- [ ] **Step 1:** List the binary types: `git ls-files --eol | awk '$1=="i/-text"{print $NF}' | sed 's/.*\.//' | sort -u`.
+  Write `.gitattributes`: `* text=auto eol=lf`, then `*.<ext> binary` for each listed extension.
+- [ ] **Step 2:** `git add --renormalize . && git status --short`. Expected: only `.gitattributes`.
+- [ ] **Step 3:** Commit `build(#132): store and check out every text file with LF`.
+- [ ] **Step 4:** Review focus 1. In the scratchpad,
+  `git -c core.autocrlf=true -c core.longpaths=true clone -b issue-132-enforce-spotbugs-and-checkstyle C:/Users/marce/github/dsh crlf-probe`,
+  then `git -C crlf-probe ls-files --eol | grep -c 'w/crlf'`. Expected: 0. Delete `crlf-probe`
+  afterwards.
+
+### Task 4: The tab conversion (§3.4)
+
+**Files:** every tracked `*.java`; `.git-blame-ignore-revs`.
+
+- [ ] **Step 1:** `for f in $(git ls-files '*.java'); do expand -t4 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done`.
+  Then `git grep -c -P '\t' -- '*.java'` returns nothing, and `git diff -w --stat` is empty.
+- [ ] **Step 2:** Gate 1 to `.logs/mvn-clean-install-expanded.log`. Expected: `maven exit=0`, totals
+  equal to Task 1's.
+- [ ] **Step 3:** Commit `style(#132): indent Java with four spaces instead of tabs`, the message
+  saying the commit is whitespace only and `git diff -w` of it is empty.
+- [ ] **Step 4:** Write `.git-blame-ignore-revs`: a comment line naming the commit's subject, then
+  its full SHA. Commit `build(#132): ignore the tab conversion in git blame`.
+
+### Task 5: Build against the shared configuration
+
+**Files:** `pom.xml` (left unstaged until Task 9).
+
+- [ ] **Step 1:** The root `<parent>` becomes `3.11.3-SNAPSHOT`, with a comment in the current one's
+  style naming `#132` and `parent-poms#<n>`.
+- [ ] **Step 2, red:** `mvn -B clean install -pl dsh-data -am` to `.logs/mvn-clean-install-red-data.log`.
+  Expected: `maven exit=1` at `dsh-data`'s `checkstyle:check`. Record the violation count and the
+  per-check counts in §7, against §2.2's.
+
+### Task 6: dsh-data (§3.5)
+
+**Files:** `Document.java`, `KeywordSorter.java`, `SentenceSorter.java`, `DocumentTest.java`, the
+other `dsh-data` Java files Checkstyle flags, and `dsh-data/checkstyle-suppressions.xml` or
+`dsh-data/spotbugs-exclude.xml` only if a fix proves wrong.
+
+**Interfaces:** Produces `static String tokenDatePrefix(LocalDate date)`, package-private in
+`Document`, returning the date as `yyyyMMdd`; `getNewToken()` calls it with `LocalDate.now()`.
+
+- [ ] **Step 1, red:** in `DocumentTest`:
+
+  ```java
+  @Test
+  public void tokenDatePrefix_usesTheCalendarYear() {
+      assertEquals("20241230", Document.tokenDatePrefix(LocalDate.of(2024, 12, 30)));
+  }
+  ```
+
+  Add `tokenDatePrefix` with today's pattern, `DateTimeFormatter.ofPattern("YYYYMMdd", Locale.US)`,
+  so the test compiles and fails for the reason the fix addresses. Run
+  `mvn -B test -pl dsh-data -Dtest=DocumentTest` to `.logs/mvn-test-date-red.log`. Expected: fails
+  with `expected: <20241230> but was: <20251230>`.
+- [ ] **Step 2, green:** `tokenDatePrefix` formats with `DateTimeFormatter.BASIC_ISO_DATE`; drop
+  `SimpleDateFormat` and `Date`. Rerun step 1's command. Expected: passes. Commit
+  `fix(#132): the token prefix uses the calendar year, not the week-based year`.
+- [ ] **Step 3:** `KeywordSorter` and `SentenceSorter`: `private static final` instance created
+  eagerly; `compare` returns `Double.compare(o2.getScore(), o1.getScore())`. The existing sorter
+  tests pass unchanged. Commit `fix(#132): thread-safe sorter singletons and Double.compare`.
+- [ ] **Step 4, red:** in `DocumentTest`, review focus 4:
+
+  ```java
+  @Test
+  public void originalFileContents_isNotSharedWithTheCaller() throws Exception {
+      byte[] contents = {1, 2, 3};
+      Document document = new Document(contents, "title");
+      contents[0] = 9;
+      document.getOriginalFileContents()[1] = 9;
+      assertArrayEquals(new byte[] {1, 2, 3}, document.getOriginalFileContents());
+  }
+  ```
+
+  Run as in step 1. Expected: fails.
+- [ ] **Step 5, green:** `Document` becomes `final`; the constructors store
+  `originalFileContents.clone()` (null stays null) and the getter returns a clone. Rerun. Expected:
+  passes. Commit `fix(#132): Document is final and copies its contents in and out`.
+- [ ] **Step 6:** Fix every Checkstyle finding in `dsh-data`, main and test, and any SpotBugs
+  finding left. `mvn -B clean install -pl dsh-data` to `.logs/mvn-clean-install-data.log`.
+  Expected: `maven exit=0`, `You have 0 Checkstyle violations`, SpotBugs `BugInstance size is 0`
+  (or the suppressed ones only), `jacoco:check` passing. Commit
+  `style(#132): dsh-data meets the shared Checkstyle ruleset`.
+
+### Task 7: dsh-rest-api (§3.5)
+
+**Files:** `DocumentSubmissionServiceImpl.java`, `DocumentQueueServiceImpl.java`, the other
+`dsh-rest-api` Java files Checkstyle flags, `dsh-rest-api/spotbugs-exclude.xml`.
+
+- [ ] **Step 1, red:** `mvn -B clean install -pl dsh-rest-api` to
+  `.logs/mvn-clean-install-red-rest-api.log`. Expected: `maven exit=1` at `checkstyle:check`.
+  Record the counts in §7.
+- [ ] **Step 2:** `storeDocument` and `document` become `volatile`; delete both
+  `synchronized (this) { this.notifyAll(); }` blocks. The unit tests of both classes pass unchanged.
+  Commit `fix(#132): publish the submission state to the async thread and drop dead notifyAll calls`.
+- [ ] **Step 3:** Write `spotbugs-exclude.xml` with §3.5's four suppressions, each a `<Match>` naming
+  `<Class>`, `<Bug pattern>` and, where it narrows, `<Method>` or `<Field>`, preceded by its reason
+  as an XML comment. Commit `build(#132): suppress four by-design SpotBugs findings in dsh-rest-api`.
+- [ ] **Step 4:** Fix every Checkstyle finding in `dsh-rest-api`, main and test.
+  `mvn -B clean install -pl dsh-rest-api` to `.logs/mvn-clean-install-rest-api.log`. Expected as
+  Task 6 step 6. Commit `style(#132): dsh-rest-api meets the shared Checkstyle ruleset`.
+
+### Task 8: AC001, the checks fail the build
+
+Nothing in this task is committed. Each sub-step starts from a clean tree and ends with
+`git checkout -- <file>`.
+
+- [ ] **Step 1:** In `dsh-data`'s `Keyword.java`, indent one line with a tab. Run
+  `mvn -B clean install -pl dsh-data` to `.logs/mvn-ac001-tab.log`. Expected: `maven exit=1`,
+  `FileTabCharacter`.
+- [ ] **Step 2:** Convert `Keyword.java` to CRLF (`sed -i 's/$/\r/'`). Same command, log
+  `.logs/mvn-ac001-crlf.log`. Expected: `maven exit=1`, the CR rule's message.
+- [ ] **Step 3:** In `Document.java`, add an unused `private static final java.text.SimpleDateFormat`
+  field built with `"YYYYMMdd"`. Log `.logs/mvn-ac001-spotbugs.log`. Expected: `maven exit=1` at
+  `spotbugs:check`, `FS_BAD_DATE_FORMAT_FLAG_COMBO`.
+- [ ] **Step 4:** After reverting, rerun once, log `.logs/mvn-ac001-green.log`. Expected:
+  `maven exit=0`. Record the four results in §7.
+
+### Task 9: The documents and the gates (AC002, AC004 to AC006)
+
+**Files:** `pom.xml`, `java-conventions.md`, `CLAUDE.md`, `docs/devops/README.md`.
+
+- [ ] **Step 1:** Gate 1 over the reactor to `.logs/mvn-clean-install.log`. Expected: `maven exit=0`;
+  every module passes `checkstyle:check`, `spotbugs:check` and `jacoco:check` or skips them; unit
+  totals Task 1's plus the two new tests.
+- [ ] **Step 2:** Gate 3, Docker running (start it from `D:\Docker\app` if `docker info` fails):
+  `mvn -B clean verify -DintegrationTests -pl dsh-rest-api -amd` to `.logs/mvn-verify-it.log`.
+  Expected: `maven exit=0`.
+- [ ] **Step 3:** AC002 and review focus 3: `mvn -B site -pl dsh-data,dsh-rest-api` to
+  `.logs/mvn-site.log`, after step 1 installed everything. Expected: `maven exit=0`;
+  `target/site/checkstyle.html` and `target/site/spotbugs.html` exist in both modules and report no
+  violation. If the Checkstyle report cannot load the ruleset, apply §3.9's fallback in parent-poms
+  `products`, reinstall, rerun, and record it in §7.
+- [ ] **Step 4:** AC003's half that holds now: `git grep -n -i -E 'checkstyle|spotbugs' -- '*pom.xml'`.
+  Expected: no hit.
+- [ ] **Step 5:** §3.6's edits to `java-conventions.md`, `CLAUDE.md` and `docs/devops/README.md`;
+  the pin is written as 3.11.3, which Task 10 makes true. markdownlint over the three with
+  `--config .markdownlint.json`. Expected: no error.
+- [ ] **Step 6:** Count the suppressions in every `checkstyle-suppressions.xml` and
+  `spotbugs-exclude.xml` (AC005). Write the versions, counts, totals and results into §7. Commit
+  `build(#132): build against parent-poms 3.11.3-SNAPSHOT` (`pom.xml`), then
+  `docs(#132): the Checkstyle and SpotBugs conventions` (the three documents and this spec).
+
+### Task 10: After step 5's review (AC003, AC004)
+
+- [ ] **Step 1:** §3.7 steps 3 to 5, each on the owner's go. After the release, check
+  `products-3.11.3.pom` in GitHub Packages names `build-tools` `3.11.3`, and parent-poms `master`'s
+  `products/pom.xml` names `3.12.0-SNAPSHOT`.
+- [ ] **Step 2:** Review focus 5, nothing cached:
+
+  ```bash
+  R="<scratchpad>/fresh-repo"
+  mvn -B dependency:get -Dmaven.repo.local="$R" -Dartifact=com.mriss:build-tools:3.11.3 > .logs/mvn-get-build-tools.log 2>&1; echo "maven exit=$?"
+  mvn -B dependency:get -Dmaven.repo.local="$R" -Dartifact=com.mriss.mriss-parent:products:3.11.3:pom > .logs/mvn-get-products.log 2>&1; echo "maven exit=$?"
+  ```
+
+  Expected: `maven exit=0` both, each log showing a `Downloaded from` line for the artifact.
+- [ ] **Step 3:** The root `<parent>` becomes `3.11.3`. `git grep -n '3\.11\.3-SNAPSHOT'` returns
+  only this spec. Gate 1 again, as Task 9 step 1. Expected: the same result.
+- [ ] **Step 4:** Commit `build(#132): pin the parent to the released parent-poms 3.11.3`. Fill in
+  §7's release rows and commit `docs(#132): record the release and the re-pin`.
+- [ ] **Step 5:** Comment on `#132` naming `parent-poms#<n>` and 3.11.3, after the owner approves the
+  text.
+
+## 7. Verification results
+
+Filled in during the build.
