@@ -29,9 +29,6 @@ public class DocumentQueueServiceImpl implements DocumentQueueService {
     
     @ServiceActivator (inputChannel = "toRabbitResponse", outputChannel="loggingChannel")
     public Message<String> processEnqueueingResponse(String payload) {
-        synchronized (this) {
-            this.notifyAll();
-        }
         return new GenericMessage<String>(payload);
     }
 

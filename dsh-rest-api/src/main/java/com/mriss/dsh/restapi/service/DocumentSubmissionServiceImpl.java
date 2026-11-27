@@ -20,7 +20,7 @@ public class DocumentSubmissionServiceImpl implements DocumentSubmissionService 
     
     final static Logger logger = LoggerFactory.getLogger(DocumentSubmissionServiceImpl.class);
     
-    private Document document;
+    private volatile Document document;
     
     @Autowired
     private DocumentHandlingService docHandlingService;
@@ -31,7 +31,7 @@ public class DocumentSubmissionServiceImpl implements DocumentSubmissionService 
     @Autowired
     private DocumentEnqueueMessageHandler messageHandler;
 
-    private boolean storeDocument = false;
+    private volatile boolean storeDocument = false;
     
     @Override
     public String getTokenFromDocument(InputStream originalDocumentContents, String documentTitle,
@@ -73,9 +73,6 @@ public class DocumentSubmissionServiceImpl implements DocumentSubmissionService 
                 document.transitionStatus(TransitionType.ERROR);
                 docHandlingService.storeDocument(document);
             }
-        }
-        synchronized (this) {
-            this.notifyAll();
         }
     }
 
