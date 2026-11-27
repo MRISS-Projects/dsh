@@ -1,5 +1,6 @@
 package com.mriss.dsh.data.models;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -291,6 +292,25 @@ public class DocumentTest {
     @Test
     public void tokenDatePrefix_usesTheCalendarYear() {
         assertEquals("20241230", Document.tokenDatePrefix(LocalDate.of(2024, 12, 30)));
+    }
+
+    /** Neither the array given nor the array returned can change the document's contents. */
+    @Test
+    public void originalFileContents_isNotSharedWithTheCaller() throws Exception {
+        byte[] contents = {1, 2, 3};
+        Document document = new Document(contents, "title");
+        contents[0] = 9;
+        document.getOriginalFileContents()[1] = 9;
+        assertArrayEquals(new byte[] {1, 2, 3}, document.getOriginalFileContents());
+    }
+
+    /** The full-args constructor copies the contents too. */
+    @Test
+    public void originalFileContents_isNotSharedWithTheCaller_fullArgsConstructor() throws Exception {
+        byte[] contents = {1, 2, 3};
+        Document document = new Document("id", "title", "token", null, null, contents, DocumentStatus.CREATED, "m");
+        contents[0] = 9;
+        assertArrayEquals(new byte[] {1, 2, 3}, document.getOriginalFileContents());
     }
 
     /** A document built from a title alone has no contents, so no file hash. */

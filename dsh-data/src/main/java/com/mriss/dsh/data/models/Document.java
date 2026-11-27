@@ -15,7 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.annotation.Id;
 
-public class Document {
+public final class Document {
     
     final static Logger logger = LoggerFactory.getLogger(Document.class);
     
@@ -48,7 +48,7 @@ public class Document {
         this.fileHash = hashOf(originalFileContents);
         this.keyWords = keyWords;
         this.relevantSentences = relevantSentences;
-        this.originalFileContents = originalFileContents;
+        this.originalFileContents = copyOf(originalFileContents);
         this.documentStatus = documentStatus;
         this.documentStatusMessage = documentStatusMessage;
     }
@@ -67,7 +67,7 @@ public class Document {
 
     private Document(String title, byte[] originalFileContents) throws NoSuchAlgorithmException {
         this.title = title;
-        this.originalFileContents = originalFileContents;
+        this.originalFileContents = copyOf(originalFileContents);
         this.fileHash = hashOf(originalFileContents);
         token = getNewToken();
         keyWords = new TreeSet<Keyword>(KeywordSorter.getInstance());
@@ -81,6 +81,10 @@ public class Document {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             return String.format("%064x", new BigInteger(1, md.digest(contents)));
         } else return null;
+    }
+
+    private static byte[] copyOf(byte[] contents) {
+        return contents == null ? null : contents.clone();
     }
 
     private String getNewToken() {
@@ -108,7 +112,7 @@ public class Document {
     }
 
     public byte[] getOriginalFileContents() {
-        return originalFileContents;
+        return copyOf(originalFileContents);
     }
     
     public void addKeyword(Keyword keyword) {
