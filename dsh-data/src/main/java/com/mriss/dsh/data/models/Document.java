@@ -4,8 +4,8 @@ import java.io.InputStream;
 import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -84,7 +84,11 @@ public class Document {
     }
 
     private String getNewToken() {
-        return new StringBuilder(new SimpleDateFormat("YYYYMMdd").format(new Date())).append(UUID.randomUUID().toString()).toString();
+        return new StringBuilder(tokenDatePrefix(LocalDate.now())).append(UUID.randomUUID().toString()).toString();
+    }
+
+    static String tokenDatePrefix(LocalDate date) {
+        return DateTimeFormatter.BASIC_ISO_DATE.format(date);
     }
 
     public String getToken() {

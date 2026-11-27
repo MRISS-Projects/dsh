@@ -12,6 +12,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.util.Iterator;
 import java.util.TreeSet;
 
@@ -284,6 +285,12 @@ public class DocumentTest {
         Document d = new Document("No contents");
         // Should not throw; prime * 1 + 0 = 31
         assertEquals(31, d.hashCode());
+    }
+
+    /** The token prefix is the calendar date: 2024-12-30 falls in week 1 of week-based year 2025. */
+    @Test
+    public void tokenDatePrefix_usesTheCalendarYear() {
+        assertEquals("20241230", Document.tokenDatePrefix(LocalDate.of(2024, 12, 30)));
     }
 
     /** A document built from a title alone has no contents, so no file hash. */
