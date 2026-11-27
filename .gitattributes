@@ -1,0 +1,8 @@
+# #132: every text file is stored and checked out with LF, whatever core.autocrlf says.
+* text=auto eol=lf
+
+# Binary types, never normalised.
+*.jar binary
+*.jpg binary
+*.pdf binary
+*.png binary
