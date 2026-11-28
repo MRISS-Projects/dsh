@@ -287,9 +287,9 @@ builds with `mvn -B install`. Parent version upgrades are a
 deliberate, manual edit to the root `pom.xml`, not something a workflow does automatically.
 
 The current pin is `com.mriss.mriss-parent:products:3.11.3`, since `#132`: the parent-poms hotfix
-release that carries `#132`'s upstream change (`parent-poms#116`, the shared Checkstyle ruleset and
-Checkstyle and SpotBugs enforced at `verify`). A released parent resolves to the same POM on every run, so
-the build is reproducible, and `ci.yml` does not pass `-U`.
+release of 2026-11-28 that carries `#132`'s upstream change (`parent-poms#116`, the shared
+Checkstyle ruleset and Checkstyle and SpotBugs enforced at `verify`). A released parent resolves to
+the same POM on every run, so the build is reproducible, and `ci.yml` does not pass `-U`.
 
 **A temporary `SNAPSHOT` pin is how parent-poms work is validated end to end.** `CLAUDE.md`'s round
 trip points the root `pom.xml` at parent-poms' `-SNAPSHOT` before parent-poms releases. `#127` did so

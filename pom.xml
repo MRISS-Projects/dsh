@@ -10,7 +10,7 @@
     <parent>
         <groupId>com.mriss.mriss-parent</groupId>
         <artifactId>products</artifactId>
-        <version>3.11.3-SNAPSHOT</version>
+        <version>3.11.3</version>
     </parent>
 
     <!-- THE BASICS -->
