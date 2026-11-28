@@ -1,5 +1,7 @@
 package com.mriss.dsh.data.models;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -324,6 +326,106 @@ public class DocumentTest {
         Document d = new Document("test");
         assertNull(d.getOriginalFileContents());
         assertNull(d.getFileHash());
+    }
+
+    @Test
+    public void copy_shouldHaveEveryFieldOfTheOriginal() throws Exception {
+        Document original = fullyPopulated();
+
+        Document copy = original.copy();
+
+        assertThat(copy).isNotSameAs(original);
+        assertThat(copy).usingRecursiveComparison().isEqualTo(original);
+    }
+
+    @Test
+    public void copy_whenChanged_shouldLeaveTheOriginalAsItWas() throws Exception {
+        Document original = fullyPopulated();
+        Document copy = original.copy();
+
+        copy.addKeyword(new Keyword("added to the copy", 9.0));
+        copy.addSentence(new Sentence("added to the copy", 9.0, 9));
+        copy.transitionStatus(TransitionType.NEUTRAL);
+        copy.setId("other");
+
+        assertThat(original.getKeyWords()).hasSize(2);
+        assertThat(original.getRelevantSentences()).hasSize(2);
+        assertThat(original.getDocumentStatus()).isEqualTo(DocumentStatus.INDEXING);
+        assertThat(original.getId()).isEqualTo("the-id");
+    }
+
+    @Test
+    public void copy_whenOriginalChanged_shouldLeaveTheCopyAsItWas() throws Exception {
+        Document original = fullyPopulated();
+        Document copy = original.copy();
+
+        original.addKeyword(new Keyword("added to the original", 9.0));
+        original.addSentence(new Sentence("added to the original", 9.0, 9));
+        original.transitionStatus(TransitionType.NEUTRAL);
+        original.setId("other");
+
+        assertThat(copy.getKeyWords()).hasSize(2);
+        assertThat(copy.getRelevantSentences()).hasSize(2);
+        assertThat(copy.getDocumentStatus()).isEqualTo(DocumentStatus.INDEXING);
+        assertThat(copy.getId()).isEqualTo("the-id");
+    }
+
+    @Test
+    public void copy_shouldKeepTheSortersOfBothSets() throws Exception {
+        Document copy = fullyPopulated().copy();
+
+        assertThat(copy.getKeyWords().comparator()).isSameAs(KeywordSorter.getInstance());
+        assertThat(copy.getRelevantSentences().comparator()).isSameAs(SentenceSorter.getInstance());
+    }
+
+    @Test
+    public void copy_whenSetsAndContentsAreNull_shouldKeepThemNull() throws Exception {
+        Document original = new Document("id", "title", "token", null, null, null,
+                DocumentStatus.CREATED, DocumentStatus.CREATED.getStatusMessage());
+
+        Document copy = original.copy();
+
+        assertThat(copy.getKeyWords()).isNull();
+        assertThat(copy.getRelevantSentences()).isNull();
+        assertThat(copy.getOriginalFileContents()).isNull();
+        assertThat(copy.getFileHash()).isNull();
+        assertThat(copy).usingRecursiveComparison().isEqualTo(original);
+    }
+
+    @Test
+    public void copyAtStatus_shouldChangeTheStatusAndItsMessageOnly() throws Exception {
+        Document original = fullyPopulated();
+        original.resetStatus();
+
+        Document copy = original.copyAtStatus(DocumentStatus.INDEXED_SUCCESS);
+
+        assertThat(copy.getDocumentStatus()).isEqualTo(DocumentStatus.INDEXED_SUCCESS);
+        assertThat(copy.getDocumentStatusMessage()).isEqualTo(DocumentStatus.INDEXED_SUCCESS.getStatusMessage());
+        assertThat(copy).usingRecursiveComparison()
+                .ignoringFields("documentStatus", "documentStatusMessage")
+                .isEqualTo(original);
+        assertThat(original.getDocumentStatus()).isEqualTo(DocumentStatus.CREATED);
+    }
+
+    @Test
+    public void copyAtStatus_whenNull_shouldThrowNullPointerException() throws Exception {
+        Document original = fullyPopulated();
+
+        assertThatThrownBy(() -> original.copyAtStatus(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    private static Document fullyPopulated() throws Exception {
+        Document document = new Document("the-id", TITLE, "the-token",
+                new TreeSet<>(KeywordSorter.getInstance()),
+                new TreeSet<>(SentenceSorter.getInstance()),
+                new byte[] {1, 2, 3},
+                DocumentStatus.INDEXING,
+                DocumentStatus.INDEXING.getStatusMessage());
+        document.addKeyword(new Keyword("first", 1.0));
+        document.addKeyword(new Keyword("second", 2.0));
+        document.addSentence(new Sentence("First sentence.", 1.0, 1));
+        document.addSentence(new Sentence("Second sentence.", 2.0, 2));
+        return document;
     }
 
 }
