@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    #132: SpotBugs findings in dsh-rest-api that are by design. Each entry names the class, the
+    pattern and the method, and gives its reason. The shared configuration in parent-poms products
+    reads this file through its spotbugs-exclude profile, which this file's presence activates.
+-->
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+
+    <!-- The exception carries the very document whose submission failed, so that whoever catches it
+         sees that instance and its status. Document is a mutable entity with no copy operation;
+         copying it here would hand the catcher a different object. -->
+    <Match>
+        <Class name="com.mriss.dsh.restapi.service.DocumentSubmissionException"/>
+        <Method name="&lt;init&gt;"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+    <Match>
+        <Class name="com.mriss.dsh.restapi.service.DocumentSubmissionException"/>
+        <Method name="getDocument"/>
+        <Bug pattern="EI_EXPOSE_REP"/>
+    </Match>
+
+    <!-- The handler is given the submitted document so that, when the broker answers, it moves that
+         instance's status on and stores it. A copy would leave the submitter's document unchanged. -->
+    <Match>
+        <Class name="com.mriss.dsh.restapi.service.DocumentEnqueueResponseMessageHandler"/>
+        <Method name="setDocument"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+</FindBugsFilter>

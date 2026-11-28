@@ -80,8 +80,4 @@ public class DocumentSubmissionServiceImpl implements DocumentSubmissionService 
         return !document.getKeyWords().isEmpty() && !document.getRelevantSentences().isEmpty();
     }
 
-    public void setMessageHandler(DocumentEnqueueMessageHandler messageHandler) {
-        this.messageHandler = messageHandler;
-    }
-
 }
