@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +20,8 @@ import com.mriss.dsh.data.models.TransitionType;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -115,9 +118,29 @@ public class DocumentSubmissionServiceImplTest {
 
         assertEquals(stored.getToken(), token);
         verify(messageHandler).setDocument(stored);
-        verify(docHandlingService).storeDocument(stored);
+        verify(docHandlingService, times(2)).storeDocument(stored);
         verify(docQueueService).enqueueDocumentId(eq("stored-id"), any());
         assertEquals(DocumentStatus.QUEUED_FOR_INDEXING, stored.getDocumentStatus());
+    }
+
+    /**
+     * A store returns a copy, so the reset of a resubmitted document reaches it only by a write. That
+     * write comes before the token is answered: a client that reads the status at once never finds the
+     * previous submission's outcome.
+     */
+    @Test
+    public void getTokenFromDocument_whenStoredDocumentIsResubmitted_shouldStoreItsResetStatus() throws Exception {
+        Document stored = storedDocument();
+        List<DocumentStatus> statusesStored = new ArrayList<>();
+        when(docHandlingService.getDocumentByHash(stored.getFileHash())).thenReturn(stored);
+        when(docHandlingService.storeDocument(stored)).thenAnswer(call -> {
+            statusesStored.add(call.<Document>getArgument(0).getDocumentStatus());
+            return "stored-id";
+        });
+
+        tokenFor("target/test-classes/pdf/bbc-news-1.pdf", "Russia-Trump: FBI chief Wray defends agency", false);
+
+        assertEquals(List.of(DocumentStatus.CREATED), statusesStored);
     }
 
     /**
@@ -134,7 +157,7 @@ public class DocumentSubmissionServiceImplTest {
         service.storeDocumentAndQueueForProcessing();
 
         assertEquals(stored.getToken(), token);
-        verify(docHandlingService).storeDocument(stored);
+        verify(docHandlingService, times(2)).storeDocument(stored);
         verify(docQueueService).enqueueDocumentId(eq("stored-id"), any());
         assertEquals(DocumentStatus.QUEUED_FOR_INDEXING, stored.getDocumentStatus());
     }

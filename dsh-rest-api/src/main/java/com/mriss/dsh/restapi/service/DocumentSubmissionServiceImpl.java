@@ -47,6 +47,7 @@ public class DocumentSubmissionServiceImpl implements DocumentSubmissionService 
                     return stored.getToken();
                 }
                 stored.resetStatus();
+                docHandlingService.storeDocument(stored);
                 this.document = stored;
             }
             messageHandler.setDocument(this.document);
