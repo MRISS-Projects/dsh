@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -457,11 +458,8 @@ public abstract class DocumentDaoContractTest {
 
     @Test
     public void advanceStatus_shouldChangeOnlyTheStatusAndItsMessage() throws Exception {
-        Document document = document("a");
-        document.addKeyword(new Keyword("kept", 2.0));
-        document.addSentence(new Sentence("Kept.", 2.0, 1));
+        Document document = documentWithResults();
         String id = dao.storeDocument(document);
-        Document before = dao.findDocumentById(id);
 
         dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
 
@@ -469,7 +467,7 @@ public abstract class DocumentDaoContractTest {
         assertThat(after.getDocumentStatus()).isEqualTo(DocumentStatus.QUEUED_FOR_INDEXING);
         assertThat(after).usingRecursiveComparison()
                 .ignoringFields("documentStatus", "documentStatusMessage")
-                .isEqualTo(before);
+                .isEqualTo(document);
     }
 
     @Test
@@ -511,6 +509,95 @@ public abstract class DocumentDaoContractTest {
         }
     }
 
+    @Test
+    public void finders_whenKeywordsAndSentencesStored_shouldReturnEveryFieldStored() throws Exception {
+        Document document = documentWithResults();
+
+        String id = dao.storeDocument(document);
+
+        assertSameFields(dao.findDocumentById(id), document);
+        assertSameFields(dao.findDocumentByToken(document.getToken()), document);
+        assertSameFields(dao.findDocumentByHash(document.getFileHash()), document);
+    }
+
+    @Test
+    public void advanceStatus_whenDocumentsAreClearedAtOnce_shouldBringNoneBack() throws Exception {
+        int advancers = 7;
+        int rounds = 500;
+        ExecutorService pool = Executors.newFixedThreadPool(advancers + 1);
+        try {
+            for (int round = 0; round < rounds; round++) {
+                Document document = document("round-" + round);
+                String id = dao.storeDocument(document);
+                CountDownLatch ready = new CountDownLatch(advancers + 1);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<?>> results = new ArrayList<>();
+                for (int t = 0; t < advancers; t++) {
+                    results.add(pool.submit(() -> {
+                        ready.countDown();
+                        start.await();
+                        return dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+                    }));
+                }
+                results.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    dao.clearDocuments();
+                    return null;
+                }));
+                assertThat(ready.await(30, TimeUnit.SECONDS)).isTrue();
+                start.countDown();
+
+                for (Future<?> result : results) {
+                    result.get(30, TimeUnit.SECONDS);
+                }
+                assertThat(dao.findDocumentById(id)).as("round %d", round).isNull();
+                assertThat(dao.findDocumentByToken(document.getToken())).as("round %d", round).isNull();
+                assertThat(dao.findDocumentByHash(document.getFileHash())).as("round %d", round).isNull();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    public void findDocumentByToken_whenTheStatusIsChanging_shouldReturnStatusAndMessageOfOneWrite()
+            throws Exception {
+        Document document = document("a");
+        String id = dao.storeDocument(document);
+        int readers = 4;
+        ExecutorService pool = Executors.newFixedThreadPool(readers);
+        AtomicBoolean writing = new AtomicBoolean(true);
+        CountDownLatch reading = new CountDownLatch(readers);
+        List<Future<?>> results = new ArrayList<>();
+        try {
+            for (int t = 0; t < readers; t++) {
+                results.add(pool.submit(() -> {
+                    reading.countDown();
+                    while (writing.get()) {
+                        Document found = dao.findDocumentByToken(document.getToken());
+                        assertThat(found.getDocumentStatusMessage())
+                                .isEqualTo(found.getDocumentStatus().getStatusMessage());
+                    }
+                    return null;
+                }));
+            }
+            assertThat(reading.await(30, TimeUnit.SECONDS)).isTrue();
+            for (int i = 0; i < 5000; i++) {
+                dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+                dao.advanceStatus(id, DocumentStatus.QUEUED_FOR_INDEXING, DocumentStatus.CREATED);
+            }
+            writing.set(false);
+
+            for (Future<?> result : results) {
+                result.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            writing.set(false);
+            pool.shutdownNow();
+        }
+    }
+
     /**
      * Pins the one write that still replaces a whole document: {@code storeDocument} given a
      * document already stored (the contract on {@link DocumentDao}, point 5). A copy taken before an
@@ -545,6 +632,15 @@ public abstract class DocumentDaoContractTest {
 
     private static Document document(String contents) throws Exception {
         return new Document(contents.getBytes(StandardCharsets.UTF_8), "title of " + contents);
+    }
+
+    private static Document documentWithResults() throws Exception {
+        Document document = document("with results");
+        document.addKeyword(new Keyword("first", 1.0));
+        document.addKeyword(new Keyword("second", 2.0));
+        document.addSentence(new Sentence("First.", 1.0, 1));
+        document.addSentence(new Sentence("Second.", 2.0, 2));
+        return document;
     }
 
     private static Document documentWithToken(String token, String contents) throws Exception {
