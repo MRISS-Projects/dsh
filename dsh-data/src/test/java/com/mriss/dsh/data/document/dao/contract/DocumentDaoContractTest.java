@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.document.dao.StatusAdvance;
 import com.mriss.dsh.data.models.Document;
 import com.mriss.dsh.data.models.DocumentStatus;
 import com.mriss.dsh.data.models.Keyword;
@@ -308,7 +309,7 @@ public abstract class DocumentDaoContractTest {
     }
 
     @Test
-    public void findDocumentById_shouldReturnACopyNotTheStoredDocument() throws Exception {
+    public void findDocumentById_shouldReturnCopyNotTheStoredDocument() throws Exception {
         Document document = document("a");
         String id = dao.storeDocument(document);
 
@@ -320,7 +321,7 @@ public abstract class DocumentDaoContractTest {
     }
 
     @Test
-    public void findDocumentByToken_shouldReturnACopyNotTheStoredDocument() throws Exception {
+    public void findDocumentByToken_shouldReturnCopyNotTheStoredDocument() throws Exception {
         Document document = document("a");
         dao.storeDocument(document);
 
@@ -332,7 +333,7 @@ public abstract class DocumentDaoContractTest {
     }
 
     @Test
-    public void findDocumentByHash_shouldReturnACopyNotTheStoredDocument() throws Exception {
+    public void findDocumentByHash_shouldReturnCopyNotTheStoredDocument() throws Exception {
         Document document = document("a");
         dao.storeDocument(document);
 
@@ -374,6 +375,158 @@ public abstract class DocumentDaoContractTest {
 
         assertThat(document.getId()).isEqualTo(id);
         assertThat(document).usingRecursiveComparison().ignoringFields("id").isEqualTo(before);
+    }
+
+    @Test
+    public void advanceStatus_whenStoredStatusIsExpected_shouldAdvance() throws Exception {
+        String id = dao.storeDocument(document("a"));
+
+        StatusAdvance result = dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+
+        assertThat(result).isEqualTo(StatusAdvance.advanced(DocumentStatus.QUEUED_FOR_INDEXING));
+        Document found = dao.findDocumentById(id);
+        assertThat(found.getDocumentStatus()).isEqualTo(DocumentStatus.QUEUED_FOR_INDEXING);
+        assertThat(found.getDocumentStatusMessage())
+                .isEqualTo(DocumentStatus.QUEUED_FOR_INDEXING.getStatusMessage());
+    }
+
+    @Test
+    public void advanceStatus_whenStoredStatusDiffers_shouldWriteNothingAndReportIt() throws Exception {
+        String id = dao.storeDocument(document("a"));
+        dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+
+        StatusAdvance repeated = dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+        StatusAdvance other = dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.INDEXING);
+
+        assertThat(repeated).isEqualTo(StatusAdvance.foundChanged(DocumentStatus.QUEUED_FOR_INDEXING));
+        assertThat(other).isEqualTo(StatusAdvance.foundChanged(DocumentStatus.QUEUED_FOR_INDEXING));
+        assertThat(dao.findDocumentById(id).getDocumentStatus()).isEqualTo(DocumentStatus.QUEUED_FOR_INDEXING);
+    }
+
+    @Test
+    public void advanceStatus_whenNoDocumentHasTheId_shouldCreateNothing() throws Exception {
+        Document stored = document("a");
+        dao.storeDocument(stored);
+
+        StatusAdvance result = dao.advanceStatus("unknown", DocumentStatus.CREATED,
+                DocumentStatus.QUEUED_FOR_INDEXING);
+
+        assertThat(result).isEqualTo(StatusAdvance.notFound());
+        assertThat(result.status()).isNull();
+        assertThat(dao.findDocumentById("unknown")).isNull();
+        assertUnchangedInTheStore(dao.findDocumentByHash(stored.getFileHash()));
+    }
+
+    @Test
+    public void advanceStatus_whenTheDocumentWasCleared_shouldCreateNothing() throws Exception {
+        Document stored = document("a");
+        String id = dao.storeDocument(stored);
+        dao.clearDocuments();
+
+        StatusAdvance result = dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+
+        assertThat(result).isEqualTo(StatusAdvance.notFound());
+        assertThat(dao.findDocumentById(id)).isNull();
+        assertThat(dao.findDocumentByHash(stored.getFileHash())).isNull();
+        assertThat(dao.findDocumentByToken(stored.getToken())).isNull();
+    }
+
+    @Test
+    public void advanceStatus_whenExpectedEqualsTarget_shouldReportAdvancedAndChangeNothing() throws Exception {
+        String id = dao.storeDocument(document("a"));
+        Document before = dao.findDocumentById(id);
+
+        StatusAdvance result = dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.CREATED);
+
+        assertThat(result).isEqualTo(StatusAdvance.advanced(DocumentStatus.CREATED));
+        assertSameFields(dao.findDocumentById(id), before);
+    }
+
+    @Test
+    public void advanceStatus_whenAnyArgumentIsNull_shouldThrowIllegalArgumentException() throws Exception {
+        String id = dao.storeDocument(document("a"));
+
+        assertThatThrownBy(() -> dao.advanceStatus(null, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> dao.advanceStatus(id, null, DocumentStatus.QUEUED_FOR_INDEXING))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> dao.advanceStatus(id, DocumentStatus.CREATED, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertUnchangedInTheStore(dao.findDocumentById(id));
+    }
+
+    @Test
+    public void advanceStatus_shouldChangeOnlyTheStatusAndItsMessage() throws Exception {
+        Document document = document("a");
+        document.addKeyword(new Keyword("kept", 2.0));
+        document.addSentence(new Sentence("Kept.", 2.0, 1));
+        String id = dao.storeDocument(document);
+        Document before = dao.findDocumentById(id);
+
+        dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+
+        Document after = dao.findDocumentById(id);
+        assertThat(after.getDocumentStatus()).isEqualTo(DocumentStatus.QUEUED_FOR_INDEXING);
+        assertThat(after).usingRecursiveComparison()
+                .ignoringFields("documentStatus", "documentStatusMessage")
+                .isEqualTo(before);
+    }
+
+    @Test
+    public void advanceStatus_whenManyCallersAttemptOneAdvanceAtOnce_shouldApplyExactlyOne() throws Exception {
+        int threads = 8;
+        int rounds = 200;
+        List<StatusAdvance> expected = new ArrayList<>();
+        expected.add(StatusAdvance.advanced(DocumentStatus.QUEUED_FOR_INDEXING));
+        for (int t = 1; t < threads; t++) {
+            expected.add(StatusAdvance.foundChanged(DocumentStatus.QUEUED_FOR_INDEXING));
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            for (int round = 0; round < rounds; round++) {
+                String id = dao.storeDocument(document("round-" + round));
+                CountDownLatch ready = new CountDownLatch(threads);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<StatusAdvance>> results = new ArrayList<>();
+                for (int t = 0; t < threads; t++) {
+                    results.add(pool.submit(() -> {
+                        ready.countDown();
+                        start.await();
+                        return dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+                    }));
+                }
+                assertThat(ready.await(30, TimeUnit.SECONDS)).isTrue();
+                start.countDown();
+
+                List<StatusAdvance> outcomes = new ArrayList<>();
+                for (Future<StatusAdvance> result : results) {
+                    outcomes.add(result.get(30, TimeUnit.SECONDS));
+                }
+                assertThat(outcomes).as("round %d", round).containsExactlyInAnyOrderElementsOf(expected);
+                assertThat(dao.findDocumentById(id).getDocumentStatus()).as("round %d", round)
+                        .isEqualTo(DocumentStatus.QUEUED_FOR_INDEXING);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * Pins the one write that still replaces a whole document: {@code storeDocument} given a
+     * document already stored (the contract on {@link DocumentDao}, point 5). A copy taken before an
+     * advance and stored again undoes it. Wave 2 task 1 deletes the enqueue path that needs this,
+     * removes the exception from the contract, and removes this test with it.
+     */
+    @Test
+    public void storeDocument_whenCopyFromBeforeAnAdvanceIsStoredAgain_shouldReplaceTheWholeDocument()
+            throws Exception {
+        String id = dao.storeDocument(document("a"));
+        Document earlier = dao.findDocumentById(id);
+        dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
+
+        dao.storeDocument(earlier);
+
+        assertThat(dao.findDocumentById(id).getDocumentStatus()).isEqualTo(DocumentStatus.CREATED);
     }
 
     /** Changes a document in every way its public methods allow, apart from its id. */

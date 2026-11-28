@@ -357,7 +357,7 @@ public class DocumentTest {
     @Test
     public void copy_whenOriginalChanged_shouldLeaveTheCopyAsItWas() throws Exception {
         Document original = fullyPopulated();
-        Document copy = original.copy();
+        final Document copy = original.copy();
 
         original.addKeyword(new Keyword("added to the original", 9.0));
         original.addSentence(new Sentence("added to the original", 9.0, 9));

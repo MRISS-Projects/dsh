@@ -1615,6 +1615,9 @@ runs at step 4 of Wave 1's order of work. Tasks 4 and 5 were split out of task 1
    - **The status recorder.** One component records every transition, at twelve points, through
      the conditional advance of Wave 1 task 9. No stage writes a status, and no stage creates a
      document: an advance changes nothing once the document is gone (ADR-004, section 7).
+   - **`storeDocument` stops replacing a stored document.** `DocumentDao`'s contract names it as the
+     one write that still replaces a whole document, kept by Wave 1 task 9 (`#198`) for the enqueue
+     path this task deletes. This task removes it, with the contract test's case that pins it.
    - **`/submit` stores and sends before it answers.** The `@Async` call after the response is
      removed, and the document is stored as `CREATED` before the first point.
    - **The RabbitMQ enqueue path is deleted**: `enqueue-docId-context.xml`,

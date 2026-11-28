@@ -1,7 +1,9 @@
 package com.mriss.dsh.data.document.dao.memory;
 
 import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.document.dao.StatusAdvance;
 import com.mriss.dsh.data.models.Document;
+import com.mriss.dsh.data.models.DocumentStatus;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -72,6 +74,28 @@ public class InMemoryDocumentDao implements DocumentDao {
     @Override
     public Document findDocumentByToken(String token) {
         return findByIndex(idsByToken, token);
+    }
+
+    /**
+     * Replaces the entry in one atomic step of the map, so the comparison and the write are one
+     * operation and the advance takes no lock: {@link ConcurrentHashMap} makes this call and a
+     * {@code put} on the same key atomic against each other.
+     */
+    @Override
+    public StatusAdvance advanceStatus(String id, DocumentStatus expected, DocumentStatus target) {
+        if (id == null || expected == null || target == null) {
+            throw new IllegalArgumentException("id, expected and target must not be null");
+        }
+        StatusAdvance[] outcome = {StatusAdvance.notFound()};
+        documentsById.computeIfPresent(id, (key, stored) -> {
+            if (stored.getDocumentStatus() != expected) {
+                outcome[0] = StatusAdvance.foundChanged(stored.getDocumentStatus());
+                return stored;
+            }
+            outcome[0] = StatusAdvance.advanced(target);
+            return stored.copyAtStatus(target);
+        });
+        return outcome[0];
     }
 
     @Override

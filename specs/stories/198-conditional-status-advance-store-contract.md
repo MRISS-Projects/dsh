@@ -295,7 +295,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
   `InMemoryDocumentDaoTest` to the subclass. Run `mvn -B -pl dsh-data test`, logged. Expected:
   pass. The moved cases do not yet tell a copy from the stored object.
 - [ ] **Step 2: Write the failing copy cases** in the contract test:
-  - `findDocumentById_shouldReturnACopyNotTheStoredDocument`, and the same for
+  - `findDocumentById_shouldReturnCopyNotTheStoredDocument`, and the same for
     `findDocumentByToken` and `findDocumentByHash`: the result `isNotSameAs` the stored argument;
     after `result.transitionStatus(NEUTRAL)` and `result.addKeyword(...)`, a second find still has
     `CREATED` and no keywords.
@@ -337,7 +337,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
   - `advanceStatus_whenManyCallersAttemptOneAdvanceAtOnce_shouldApplyExactlyOne` (AC002), per
     §3.6: each round has exactly one `ADVANCED` and seven `foundChanged(QUEUED_FOR_INDEXING)`,
     and the find has `QUEUED_FOR_INDEXING`.
-  - `storeDocument_whenACopyFromBeforeAnAdvanceIsStoredAgain_shouldReplaceTheWholeDocument`:
+  - `storeDocument_whenCopyFromBeforeAnAdvanceIsStoredAgain_shouldReplaceTheWholeDocument`:
     find, advance, store the earlier copy; the find has `CREATED`. Its Javadoc says it pins
     §3.5's exception, and that Wave 2 task 1 removes the exception and this test.
 - [ ] **Step 2:** `mvn -B -pl dsh-data test -Dtest=InMemoryDocumentDaoTest`, logged. Expected:
