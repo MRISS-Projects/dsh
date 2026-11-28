@@ -636,7 +636,7 @@ Nothing in this task is committed. Each sub-step starts from a clean tree and en
   only this spec. Gate 1 again, as Task 9 step 1. Expected: the same result.
 - [x] **Step 4:** Commit `build(#132): pin the parent to the released parent-poms 3.11.3`. Fill in
   §7's release rows and commit `docs(#132): record the release and the re-pin`.
-- [ ] **Step 5:** Comment on `#132` naming `parent-poms#116` and 3.11.3, after the owner approves the
+- [x] **Step 5:** Comment on `#132` naming `parent-poms#116` and 3.11.3, after the owner approves the
   text.
 
 ## 7. Verification results
@@ -789,3 +789,18 @@ times, and tabs in `dsh-rest-api/pom.xml`.
 - Re-pin, `16712017d`: the root `<parent>` is `3.11.3`; `git grep 3.11.3-SNAPSHOT` finds only this
   spec. Gate 1: `maven exit=0`, 0 Checkstyle violations in all nine modules, SpotBugs 0, tests 74
   and 43, coverage met (AC003, AC004).
+- Task 10 step 5: the comment on `#132` naming `parent-poms#116` and 3.11.3, approved by the owner,
+  is [issuecomment-7243016753](https://github.com/MRISS-Projects/dsh/issues/132#issuecomment-7243016753).
+  Then step 6 opened [#197](https://github.com/MRISS-Projects/dsh/pull/197) into `DEVELOP` at
+  `2539118be`; its first CI run passed all 11 checks, and its build downloaded
+  `products-3.11.3.pom` and `build-tools-3.11.3.jar` from GitHub Packages.
+
+### 7.9 Pull request review rounds
+
+**Round 1.** Copilot's automatic review of `2539118be`, 2026-11-28, review `6099361919`, at
+"Balanced (adaptive)" effort, the repository's default: one finding, low severity, on
+`KeywordSorter.java:21` and `SentenceSorter.java:21` (thread `4728125815`).
+
+| Finding | Verdict | Fix |
+|---|---|---|
+| `Double.compare` changes how NaN and signed zero order, and no test covers it | **Valid.** Still true at HEAD; mechanism and remedy right. Reproducing it showed more: the old comparator called NaN equal to every score, so the score-ordered sets `Document` keeps dropped a NaN-scored entry. `Double.compare` keeps it, first | `d71f6ede1`: NaN against a finite score both ways, two NaNs equal, `+0.0` against `-0.0` both ways, and the set keeping a NaN-scored entry, in both sorter tests. Against the old comparator six of the sixteen fail, the set test with `expected: <3> but was: <2>`; against `Double.compare` all pass |
