@@ -620,10 +620,10 @@ Nothing in this task is committed. Each sub-step starts from a clean tree and en
 
 ### Task 10: After step 5's review (AC003, AC004)
 
-- [ ] **Step 1:** §3.7 steps 3 to 5, each on the owner's go. After the release, check
+- [x] **Step 1:** §3.7 steps 3 to 5, each on the owner's go. After the release, check
   `products-3.11.3.pom` in GitHub Packages names `build-tools` `3.11.3`, and parent-poms `master`'s
   `products/pom.xml` names `3.12.0-SNAPSHOT`.
-- [ ] **Step 2:** Review focus 5, nothing cached:
+- [x] **Step 2:** Review focus 5, nothing cached:
 
   ```bash
   R="<scratchpad>/fresh-repo"
@@ -632,9 +632,9 @@ Nothing in this task is committed. Each sub-step starts from a clean tree and en
   ```
 
   Expected: `maven exit=0` both, each log showing a `Downloaded from` line for the artifact.
-- [ ] **Step 3:** The root `<parent>` becomes `3.11.3`. `git grep -n '3\.11\.3-SNAPSHOT'` returns
+- [x] **Step 3:** The root `<parent>` becomes `3.11.3`. `git grep -n '3\.11\.3-SNAPSHOT'` returns
   only this spec. Gate 1 again, as Task 9 step 1. Expected: the same result.
-- [ ] **Step 4:** Commit `build(#132): pin the parent to the released parent-poms 3.11.3`. Fill in
+- [x] **Step 4:** Commit `build(#132): pin the parent to the released parent-poms 3.11.3`. Fill in
   §7's release rows and commit `docs(#132): record the release and the re-pin`.
 - [ ] **Step 5:** Comment on `#132` naming `parent-poms#116` and 3.11.3, after the owner approves the
   text.
@@ -771,4 +771,21 @@ times, and tabs in `dsh-rest-api/pom.xml`.
 
 ### 7.8 The release and the re-pin (Task 10)
 
-Pending: the owner's go.
+- §3.7 steps 3 to 5, 2026-11-28: the owner merged parent-poms PR `#117` (`18b1210b`), which closed
+  `parent-poms#116`, after its CI and a second, focused review passed. On the owner's go, milestone
+  27 was renamed `3.11.3` with nothing open, and once `master`'s build passed on the merge commit,
+  `deploy.yml` was dispatched with `release_type: releases`: run `46149921170`, success. Its log
+  shows the script moving `products`' `build-tools` to `3.11.3` before any module was deployed,
+  `build-tools` released before `products`, and the script moving it to `3.12.0-SNAPSHOT` at the
+  end. Tag `mriss-parent-3.11.3`; `master` at `a992ae9a` names `3.12.0-SNAPSHOT` for both.
+- Review focus 5, from an empty local repository and a directory with no POM:
+  `com.mriss:build-tools:3.11.3` and `com.mriss.mriss-parent:products:3.11.3:pom` both exit 0,
+  each with a `Downloaded from MRISS-Projects-maven-repo` line. The released `products-3.11.3.pom`
+  names `build-tools` `3.11.3` and its parent `3.11.3`; the jar holds `mriss/checkstyle.xml`. A first
+  attempt run inside DSH failed for want of DSH's own parent, `3.11.3-SNAPSHOT`, which is never
+  deployed; that was the harness, not the release.
+- The tag's own `products/pom.xml` reads `3.12.0-SNAPSHOT`: `scm:tag` tags after `scm:checkin`
+  restores the next SNAPSHOT. That predates `#116`, and the deployed POM is the one consumers read.
+- Re-pin, `16712017d`: the root `<parent>` is `3.11.3`; `git grep 3.11.3-SNAPSHOT` finds only this
+  spec. Gate 1: `maven exit=0`, 0 Checkstyle violations in all nine modules, SpotBugs 0, tests 74
+  and 43, coverage met (AC003, AC004).
