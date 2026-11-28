@@ -131,7 +131,7 @@ configuration sets `processDependencies` to `false`, and the probe's reactor had
 configuration. The release would have frozen a `products-3.11.3` naming a `build-tools` SNAPSHOT
 that is never deployed. parent-poms#116 now rewrites the literal in `deploy.yml` with a tested
 script, `.github/scripts/set-build-tools-version.sh`; a dry run of the release's version steps
-confirmed both the defect and the fix (§7.6).
+confirmed both the defect and the fix (§7.7).
 
 ### 3.3 Upstream: parent-poms
 
@@ -231,7 +231,7 @@ each entry preceded by an XML comment stating its reason. The expected dispositi
 | `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `Document` | **Fix.** Defensive copies of the `byte[]` contents in and out |
 | `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | **Fix.** `storeDocument` and `document` become `volatile`. Redundant, since the executor hand-off already publishes both writes (§2.2), but it clears the finding |
 | `NN_NAKED_NOTIFY` ×2 | **Fix.** Delete both `synchronized (this) { this.notifyAll(); }` blocks. No thread waits on either monitor: the only `wait` calls are in `DocumentResourceIT`, on the test's own instance, as timed sleeps |
-| `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `DocumentSubmissionException` | **Suppress.** The exception carries the document to the handler by design |
+| `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `DocumentSubmissionException` | **Suppress.** The exception carries the failed document by contract; no production code reads it yet |
 | `EI_EXPOSE_REP2`, `DocumentEnqueueResponseMessageHandler`, `DocumentSubmissionServiceImpl` | **Suppress.** Each stores a collaborator it is given to update, by design |
 | Checkstyle, all 275 | **Fix.** Import order, braces, Javadoc, line length, names. A Javadoc finding is fixed with a real comment, not a placeholder |
 
@@ -758,6 +758,11 @@ approved fixing all six. Each was verified against the code before it was acted 
 | The first suppression's reason described a caller that does not exist | Yes: nothing in production reads `getDocument()` | Reworded as the exception's contract, saying no production code reads it yet |
 | framework's and products' site menus did not list Build Tools | Yes; infrastructure's menus list its own children, not the top-level modules, so they need no change | parent-poms `dbf81afc` |
 | `build-tools`' site never generated | Yes | `mvn -B -N -f build-tools/pom.xml site` exited 0, and the snapshot staging step's own `site-deploy` command staged `snapshots/build-tools/index.html` |
+
+A focused review of the fixes (parent-poms `267c8af4..dbf81afc`, DSH `709e1c0c2..0b4fcfe51`) found
+nothing critical or important and judged the release ready; its five minor points were all taken:
+this section reference and §3.5's wording here, and in parent-poms the suite's duplicate case, its
+CRLF tolerance and the "every push" wording (`b332f0a5`).
 
 The reviewer's "declined to judge" list was all pre-existing behaviour or out of scope (§3.8): the
 two threads mutating one `Document`, equal-score entries dropped by the sorted sets, the null token
