@@ -392,6 +392,19 @@ public class DocumentTest {
         assertThat(copy).usingRecursiveComparison().isEqualTo(original);
     }
 
+    /** A copy may hold the same array, because no caller ever gets it: a read returns a clone. */
+    @Test
+    public void copy_whenContentsReadFromItAreChanged_shouldLeaveBothDocumentsAsTheyWere() throws Exception {
+        Document original = fullyPopulated();
+        Document copy = original.copy();
+
+        copy.getOriginalFileContents()[0] = 9;
+        original.getOriginalFileContents()[1] = 9;
+
+        assertThat(copy.getOriginalFileContents()).containsExactly(1, 2, 3);
+        assertThat(original.getOriginalFileContents()).containsExactly(1, 2, 3);
+    }
+
     @Test
     public void copyAtStatus_shouldChangeTheStatusAndItsMessageOnly() throws Exception {
         Document original = fullyPopulated();

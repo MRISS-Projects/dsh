@@ -118,7 +118,8 @@ public final class Document {
 
     /**
      * Copies every field of a document but its status, which it takes as given. The file hash is
-     * copied, not computed again.
+     * copied, not computed again. The contents are shared: the array is cloned when it comes in and
+     * when it is read, so no caller holds it.
      */
     private Document(Document source, DocumentStatus documentStatus, String documentStatusMessage) {
         this.id = source.id;
@@ -127,7 +128,7 @@ public final class Document {
         this.fileHash = source.fileHash;
         this.keyWords = source.keyWords == null ? null : new TreeSet<>(source.keyWords);
         this.relevantSentences = source.relevantSentences == null ? null : new TreeSet<>(source.relevantSentences);
-        this.originalFileContents = copyOf(source.originalFileContents);
+        this.originalFileContents = source.originalFileContents;
         this.documentStatus = documentStatus;
         this.documentStatusMessage = documentStatusMessage;
     }
