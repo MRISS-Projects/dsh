@@ -388,6 +388,7 @@ Filled in by T1 and T5.
 | T3 | `jar tf dsh-data/target/dsh-data-0.4.0-SNAPSHOT-tests.jar` | `META-INF/` entries, the directory entries down to `contract/`, and `DocumentDaoContractTest.class`. Nothing else: no fixture, no other test class |
 | T5 | The many-callers case against a two-step store (`get`, compare, `put`), 5 runs | 5 of 5 fail, each in round 0, with three `ADVANCED` in one round. 200 rounds is enough. `git status` shows `dsh-data/src/main` unchanged afterwards |
 | T5 | The many-callers case on the real store, 10 runs in a row | 10 of 10 pass |
+| T5 | The whole contract test on the real store, `-Dtest=InMemoryDocumentDaoTest`, 10 runs in a row (§6.2) | 10 of 10 pass, 36 tests each |
 | T5 | Gates 1 and 2, `mvn -B clean install` | exit 0. `dsh-data` 104 tests, `dsh-rest-api` 43 |
 | T5 | `dsh-data` coverage after | LINE 0.9896 (286/289), BRANCH 1.0000 (104/104) |
 | T5 | Gate 3, `mvn -B clean verify -DintegrationTests -pl dsh-data -amd` | exit 0. 25 integration tests pass, `DocumentResourceHttpIT` 10 of them. A first run had passed all 25 and then failed in `docker-maven-plugin:stop`: Docker's pipe answered "all pipe instances are busy". The RabbitMQ container it left was removed, and the run was repeated |
