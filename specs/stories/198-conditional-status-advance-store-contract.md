@@ -116,8 +116,10 @@ StatusAdvance advanceStatus(String id, DocumentStatus expected, DocumentStatus t
 ### 3.3 Copies in `Document`
 
 - `public Document copy()` — every field, `id` included. The two sets are copied with
-  `new TreeSet<>(SortedSet)`, which keeps their comparator. A null set stays null. The contents
-  are cloned. `fileHash` is copied, not recomputed.
+  `new TreeSet<>(SortedSet)`, which keeps their comparator. A null set stays null. The contents'
+  array is shared, not cloned: it is cloned when it comes in and when it is read, so no caller
+  holds it. `fileHash` is copied, not recomputed. (Until the local review, §10.2, the contents
+  were cloned.)
 - `public Document copyAtStatus(DocumentStatus status)` — a copy whose status is `status` and
   whose message is `status.getStatusMessage()`. A null status throws `NullPointerException`
   (`Objects.requireNonNull`).
@@ -135,7 +137,8 @@ StatusAdvance advanceStatus(String id, DocumentStatus expected, DocumentStatus t
   `stored.getDocumentStatus() == expected`. The outcome is decided inside that call.
 - The three finders return `copy()` of the entry, or null.
 - `storeDocument` and `clearDocuments` stay `synchronized`. `ConcurrentHashMap` makes a `put` and
-  a `computeIfPresent` on one key atomic against each other, so the advance needs no lock.
+  a `computeIfPresent` on one key atomic against each other, so the advance needs no lock of its
+  own. The map locks part of itself meanwhile.
 
 ### 3.5 The contract on `DocumentDao`
 
@@ -214,7 +217,8 @@ Wave 2 task 1 gains one bullet, after "The status recorder":
 - A unit test never starts a Spring context (`check-unit-tests-context-free.sh`).
 - `dsh-data` holds 95% LINE and 95% BRANCH under `jacoco:check`. Checkstyle and SpotBugs pass with
   no finding and no new suppression.
-- No class in `dsh-rest-api` changes (AC007).
+- No class in `dsh-rest-api` changes, except `DocumentSubmissionServiceImpl`, by the one line the
+  copies require (AC007; §10.2).
 - Commit messages follow `<type>(#198): <summary>`, and end with the session's attribution lines.
 - Every local `mvn` run is logged under `.logs/` as `CLAUDE.md` says, and its exit code reported.
 
@@ -360,7 +364,8 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 - [x] **Step 3:** Gates 1 and 2, §6.1. Expected: exit 0; record `dsh-data`'s ratios.
 - [x] **Step 4:** Start Docker, then gate 3, §6.1. Expected: exit 0, `DocumentResourceHttpIT`
   passes (AC007).
-- [x] **Step 5:** `git diff --stat DEVELOP -- dsh-rest-api`. Expected: empty (AC007).
+- [x] **Step 5:** `git diff --stat DEVELOP -- dsh-rest-api`. Expected: empty (AC007). Superseded
+  by §10.2.
 - [x] **Step 6:** Markdown lint. Expected: clean.
 - [x] **Step 7:** Fill §10, commit: `docs(#198): record the verification results`.
 
@@ -374,7 +379,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 | AC004: a caller holds a copy; the id on a first store's argument | §3.3, §3.4; T2, T3 | `DocumentTest` copy cases; the contract's copy cases |
 | AC005: the contract on the Javadoc, the exception, and the PRD bullet | §3.5, §3.8; T4 | `DocumentDao`'s Javadoc; Wave 2 task 1 in the PRD |
 | AC006: one contract test, run as a unit test, reachable from another module | §3.1, §3.6, §3.7; T3 | `DocumentDaoContractTest`; the `jar tf` listing |
-| AC007: no `dsh-rest-api` change; `DocumentResourceHttpIT` passes | §2.1; T5 | the empty diff; gate 3 |
+| AC007: no `dsh-rest-api` change beyond what the copies require; `DocumentResourceHttpIT` passes | §2.1, §10.2; T5 | `getTokenFromDocument_whenStoredDocumentIsResubmitted_shouldStoreItsResetStatus`; gate 3 |
 | AC008: gates 1, 2, 3 and lint | §6.1; T5 | §10 |
 
 ## 10. Verification results
@@ -410,3 +415,41 @@ Filled in by T1 and T5.
   `advanceStatus_whenTheDocumentWasCleared_shouldCreateNothing`. One behaviour to a test.
 - **`InMemoryDocumentDaoTest` holds no test of its own.** None turned out to be the in-memory
   store's alone.
+
+### 10.2 The local review
+
+`/code-review high` on 2026-11-28 reported ten findings. Each was checked against the code, and
+the owner decided what to do with them.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | A resubmission reset the stored instance, which a copy no longer reaches, so `/status` answered with the previous outcome until the asynchronous store ran. §2.1 missed it | Fixed: `getTokenFromDocument` stores the reset document before it answers. A late broker reply to the earlier submission can still overwrite it (finding 2) |
+| 2 | Two overlapping submissions of one stored file can overwrite each other's status | Left. It is §3.5's exception, and the shared instance misbehaved too (`#142`). Wave 2 task 1 |
+| 3 | No case checked that keywords and sentences survive a store, so AC003's case compared empty sets. A store that drops them passed all 36 | Fixed: AC003's case, and a case over the three finders, compare against the original |
+| 4 | Every copy cloned the file's contents, `/status` reads included | Fixed: the array is shared |
+| 5 | Wave 5's emulator subclass inherits the concurrent cases, which F11 says it cannot prove | Deferred, with a note in the PRD's Wave 5 task 2 |
+| 6 | Contract point 2 did not hold for `expected == target` | Fixed in the Javadoc |
+| 7 | Nothing raced an advance against a clear or a read | Fixed: one case for each |
+| 8 | Exceptions and null results were tested and not stated on the interface | Fixed in the Javadoc |
+| 9 | `StatusAdvance` accepts invalid combinations, and a null status can be stored | Left. No production code builds either |
+| 10 | "Takes no lock" was false of `computeIfPresent` | Fixed in the Javadoc and §3.4 |
+
+The new contract cases pass on the real store as soon as they are written, so each was shown to
+fail on a store broken for it, in the working tree only:
+
+| Broken store | Caught by |
+|---|---|
+| drops keywords and sentences when it stores | the two cases of finding 3 |
+| brings back a document cleared between the advance's check and its write | `advanceStatus_whenDocumentsAreClearedAtOnce_shouldBringNoneBack`, 5 runs of 5 |
+| writes the status before its message | `findDocumentByToken_whenTheStatusIsChanging_shouldReturnStatusAndMessageOfOneWrite`, 5 runs of 5 |
+| `Document`'s getter hands out the shared array | `copy_whenContentsReadFromItAreChanged_shouldLeaveBothDocumentsAsTheyWere` |
+| the reset is not stored (finding 1's fix removed) | `submit_whenFileIsAlreadyStored_shouldStoreItsResetStatusFirst`, in `DocumentResourceIT` (layer 2, because a bean changed) |
+
+Final runs, after the fixes:
+
+| Check | Result |
+|---|---|
+| Gates 1 and 2, `mvn -B clean install` | exit 0. `dsh-data` 108 tests, `dsh-rest-api` 44 |
+| Coverage | `dsh-data` LINE 0.9896 (286/289), BRANCH 1.0000 (104/104). `dsh-rest-api` LINE 0.9762 (123/126), BRANCH 0.9667 (29/30) |
+| Gate 3, `mvn -B clean verify -DintegrationTests -pl dsh-data,dsh-rest-api -amd` | exit 0. 26 integration tests |
+| The whole contract test, 39 cases, 10 runs in a row | 10 of 10 pass |
