@@ -286,9 +286,9 @@ the `MRISS-Projects/maven-repo` GitHub Packages registry (see the `<parent>` blo
 builds with `mvn -B install`. Parent version upgrades are a
 deliberate, manual edit to the root `pom.xml`, not something a workflow does automatically.
 
-The current pin is `com.mriss.mriss-parent:products:3.11.2`, since `#120`: the parent-poms hotfix
-release of 2026-10-28 that carries `#119`'s and `#120`'s upstream changes (`parent-poms#112` and
-`parent-poms#114`, Spring Boot 4.1.1). A released parent resolves to the same POM on every run, so
+The current pin is `com.mriss.mriss-parent:products:3.11.3`, since `#132`: the parent-poms hotfix
+release that carries `#132`'s upstream change (`parent-poms#116`, the shared Checkstyle ruleset and
+Checkstyle and SpotBugs enforced at `verify`). A released parent resolves to the same POM on every run, so
 the build is reproducible, and `ci.yml` does not pass `-U`.
 
 **A temporary `SNAPSHOT` pin is how parent-poms work is validated end to end.** `CLAUDE.md`'s round

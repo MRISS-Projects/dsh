@@ -124,8 +124,10 @@ would not work: either is interpolated in the consumer, where it is DSH's own ve
 
 ### 3.3 Upstream: parent-poms
 
-The issue to open in `MRISS-Projects/parent-poms`, label `task`, milestone `3.11.3-SNAPSHOT` (to be
-created, on the owner's go):
+The issue opened in `MRISS-Projects/parent-poms`, on the owner's go, is
+[`parent-poms#116`](https://github.com/MRISS-Projects/parent-poms/issues/116), label `task`,
+milestone `3.11.3-SNAPSHOT` (number 27). Its body is the text below, plus one sentence naming
+Checkstyle 12.3.1:
 
 > **Ship a shared Checkstyle ruleset and enforce Checkstyle and SpotBugs in products**
 >
@@ -181,7 +183,7 @@ The change:
     dependencies of the same plugin to the report, which is what makes `mriss/checkstyle.xml`
     resolvable there. Verified by AC002, not assumed.
 - **parent-poms' own process applies** (`parent-poms-specs-on-master`): a task branch off `master`,
-  a spec at `specs/<n>-shared-checkstyle-ruleset.md` laid out as `specs/114-spring-boot-4-1-1.md`
+  a spec at `specs/116-shared-checkstyle-ruleset.md` laid out as `specs/114-spring-boot-4-1-1.md`
   is, with this section as its design, then a pull request.
 
 **No snapshot deploy.** DSH validates against the `SNAPSHOT` installed locally by `mvn -B install`
@@ -321,7 +323,7 @@ sit on the AMQP path: `mvn -B clean verify -DintegrationTests -pl dsh-rest-api -
 | parent-poms | `pom.xml` | `<modules>`, three version properties |
 | parent-poms | `build-tools/pom.xml`, `build-tools/src/main/resources/mriss/checkstyle.xml`, site files | new |
 | parent-poms | `products/pom.xml` | §3.3 |
-| parent-poms | `specs/<n>-shared-checkstyle-ruleset.md` | its spec |
+| parent-poms | `specs/116-shared-checkstyle-ruleset.md` | its spec |
 | dsh | `.gitattributes`, `.git-blame-ignore-revs` | new, §3.4 |
 | dsh | every tracked `*.java` | tab conversion, §3.4 |
 | dsh | `Document.java`, `KeywordSorter.java`, `SentenceSorter.java`, their tests | §3.5 |
@@ -389,7 +391,7 @@ pinned by the step named.
 
 ### Task 1: Baseline
 
-- [ ] **Step 1:** Gate 1 on the untouched branch:
+- [x] **Step 1:** Gate 1 on the untouched branch:
 
   ```bash
   mkdir -p .logs
@@ -401,7 +403,7 @@ pinned by the step named.
   ```
 
   Expected: `maven exit=0`.
-- [ ] **Step 2:** Record each module's surefire total in §7:
+- [x] **Step 2:** Record each module's surefire total in §7:
   `grep -E '^\[(INFO|WARNING|ERROR)\] (Building |Tests run: [0-9]+)' .logs/mvn-clean-install-baseline.log | grep -v ' - in '`.
 
 ### Task 2: Upstream, parent-poms
@@ -411,9 +413,9 @@ owner's go, which approves §3.3's text.
 
 **Files:** the eight POMs at `3.12.0-SNAPSHOT`; `pom.xml`; `build-tools/pom.xml`;
 `build-tools/src/main/resources/mriss/checkstyle.xml`; `build-tools`'s site files;
-`products/pom.xml`; `specs/<n>-shared-checkstyle-ruleset.md`.
+`products/pom.xml`; `specs/116-shared-checkstyle-ruleset.md`.
 
-- [ ] **Step 1:** Create milestone `3.11.3-SNAPSHOT`
+- [x] **Step 1:** Create milestone `3.11.3-SNAPSHOT`
   (`gh api repos/MRISS-Projects/parent-poms/milestones -f title=3.11.3-SNAPSHOT`), then open
   §3.3's issue in it:
 
@@ -425,24 +427,24 @@ owner's go, which approves §3.3's text.
 
   `$BODY` is a scratchpad file holding §3.3's quoted body with the blockquote markers removed.
   Write the issue number into §3.3 and §5 of this spec.
-- [ ] **Step 2:** `git checkout master && git pull && git checkout -b issue-<n>-shared-checkstyle-ruleset`.
+- [x] **Step 2:** `git checkout master && git pull && git checkout -b issue-116-shared-checkstyle-ruleset`.
   Write the spec in `specs/114-spring-boot-4-1-1.md`'s layout: header table (issue, milestone
   `3.11.3-SNAPSHOT`, branch, "Asked for by `MRISS-Projects/dsh#132`"), goal, what is true today,
-  §3.2's probe and §3.3 as the design, ACs, tasks. Commit `docs(#<n>): spec for the shared
+  §3.2's probe and §3.3 as the design, ACs, tasks. Commit `docs(#116): spec for the shared
   Checkstyle ruleset`.
-- [ ] **Step 3:** Re-version the eight POMs at `3.12.0-SNAPSHOT` to `3.11.3-SNAPSHOT` by hand.
+- [x] **Step 3:** Re-version the eight POMs at `3.12.0-SNAPSHOT` to `3.11.3-SNAPSHOT` by hand.
   `git grep -n '3\.12\.0-SNAPSHOT' -- '*.xml'` returns nothing afterwards. Commit
-  `build(#<n>): re-version master to 3.11.3-SNAPSHOT for the hotfix line`, its message saying why
+  `build(#116): re-version master to 3.11.3-SNAPSHOT for the hotfix line`, its message saying why
   not `set-version.sh`, as `efe85b4e`'s does.
-- [ ] **Step 4:** Choose the versions: the latest `maven-checkstyle-plugin`,
+- [x] **Step 4:** Choose the versions: the latest `maven-checkstyle-plugin`,
   `com.puppycrawl.tools:checkstyle` and `com.github.spotbugs:spotbugs-maven-plugin` on Maven
   Central that run on Java 17. Extract `google_checks.xml` from that Checkstyle jar and write
   `mriss/checkstyle.xml` from it with exactly §3.3's changes, each marked by a comment. Note the
   name of the property Google's `SuppressionFilter` reads; `products`' `propertyExpansion` sets it.
-- [ ] **Step 5:** Add `build-tools` (module listed before `products`), the three version properties
+- [x] **Step 5:** Add `build-tools` (module listed before `products`), the three version properties
   and `products`' configuration, profile and `<reporting>` entries, as §3.3 says, with the literal
   `3.11.3-SNAPSHOT` and its comment.
-- [ ] **Step 6:** Install, then inspect:
+- [x] **Step 6:** Install, then inspect:
 
   ```bash
   mvn -B clean install > .logs/mvn-clean-install.log 2>&1 &
@@ -455,7 +457,7 @@ owner's go, which approves §3.3's text.
 
   Expected: `maven exit=0`, with `checkstyle:check` and `spotbugs:check` on `products` passing or
   skipping; the jar lists the ruleset; the POM names `build-tools` at `3.11.3-SNAPSHOT`. Commit
-  `build(#<n>): ship the shared Checkstyle ruleset and enforce both analysers in products`.
+  `build(#116): ship the shared Checkstyle ruleset and enforce both analysers in products`.
 - [ ] **Step 7:** Push and open the pull request into `master` after the owner approves its text.
   Its merge is needed only by §3.7 step 3.
 
@@ -463,11 +465,11 @@ owner's go, which approves §3.3's text.
 
 **Files:** `.gitattributes`.
 
-- [ ] **Step 1:** List the binary types: `git ls-files --eol | awk '$1=="i/-text"{print $NF}' | sed 's/.*\.//' | sort -u`.
+- [x] **Step 1:** List the binary types: `git ls-files --eol | awk '$1=="i/-text"{print $NF}' | sed 's/.*\.//' | sort -u`.
   Write `.gitattributes`: `* text=auto eol=lf`, then `*.<ext> binary` for each listed extension.
-- [ ] **Step 2:** `git add --renormalize . && git status --short`. Expected: only `.gitattributes`.
-- [ ] **Step 3:** Commit `build(#132): store and check out every text file with LF`.
-- [ ] **Step 4:** Review focus 1. In the scratchpad,
+- [x] **Step 2:** `git add --renormalize . && git status --short`. Expected: only `.gitattributes`.
+- [x] **Step 3:** Commit `build(#132): store and check out every text file with LF`.
+- [x] **Step 4:** Review focus 1. In the scratchpad,
   `git -c core.autocrlf=true -c core.longpaths=true clone -b issue-132-enforce-spotbugs-and-checkstyle C:/Users/marce/github/dsh crlf-probe`,
   then `git -C crlf-probe ls-files --eol | grep -c 'w/crlf'`. Expected: 0. Delete `crlf-probe`
   afterwards.
@@ -476,22 +478,22 @@ owner's go, which approves §3.3's text.
 
 **Files:** every tracked `*.java`; `.git-blame-ignore-revs`.
 
-- [ ] **Step 1:** `for f in $(git ls-files '*.java'); do expand -t4 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done`.
+- [x] **Step 1:** `for f in $(git ls-files '*.java'); do expand -t4 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done`.
   Then `git grep -c -P '\t' -- '*.java'` returns nothing, and `git diff -w --stat` is empty.
-- [ ] **Step 2:** Gate 1 to `.logs/mvn-clean-install-expanded.log`. Expected: `maven exit=0`, totals
+- [x] **Step 2:** Gate 1 to `.logs/mvn-clean-install-expanded.log`. Expected: `maven exit=0`, totals
   equal to Task 1's.
-- [ ] **Step 3:** Commit `style(#132): indent Java with four spaces instead of tabs`, the message
+- [x] **Step 3:** Commit `style(#132): indent Java with four spaces instead of tabs`, the message
   saying the commit is whitespace only and `git diff -w` of it is empty.
-- [ ] **Step 4:** Write `.git-blame-ignore-revs`: a comment line naming the commit's subject, then
+- [x] **Step 4:** Write `.git-blame-ignore-revs`: a comment line naming the commit's subject, then
   its full SHA. Commit `build(#132): ignore the tab conversion in git blame`.
 
 ### Task 5: Build against the shared configuration
 
 **Files:** `pom.xml` (left unstaged until Task 9).
 
-- [ ] **Step 1:** The root `<parent>` becomes `3.11.3-SNAPSHOT`, with a comment in the current one's
-  style naming `#132` and `parent-poms#<n>`.
-- [ ] **Step 2, red:** `mvn -B clean install -pl dsh-data -am` to `.logs/mvn-clean-install-red-data.log`.
+- [x] **Step 1:** The root `<parent>` becomes `3.11.3-SNAPSHOT`, with a comment in the current one's
+  style naming `#132` and `parent-poms#116`.
+- [x] **Step 2, red:** `mvn -B clean install -pl dsh-data -am` to `.logs/mvn-clean-install-red-data.log`.
   Expected: `maven exit=1` at `dsh-data`'s `checkstyle:check`. Record the violation count and the
   per-check counts in §7, against §2.2's.
 
@@ -504,7 +506,7 @@ other `dsh-data` Java files Checkstyle flags, and `dsh-data/checkstyle-suppressi
 **Interfaces:** Produces `static String tokenDatePrefix(LocalDate date)`, package-private in
 `Document`, returning the date as `yyyyMMdd`; `getNewToken()` calls it with `LocalDate.now()`.
 
-- [ ] **Step 1, red:** in `DocumentTest`:
+- [x] **Step 1, red:** in `DocumentTest`:
 
   ```java
   @Test
@@ -517,13 +519,13 @@ other `dsh-data` Java files Checkstyle flags, and `dsh-data/checkstyle-suppressi
   so the test compiles and fails for the reason the fix addresses. Run
   `mvn -B test -pl dsh-data -Dtest=DocumentTest` to `.logs/mvn-test-date-red.log`. Expected: fails
   with `expected: <20241230> but was: <20251230>`.
-- [ ] **Step 2, green:** `tokenDatePrefix` formats with `DateTimeFormatter.BASIC_ISO_DATE`; drop
+- [x] **Step 2, green:** `tokenDatePrefix` formats with `DateTimeFormatter.BASIC_ISO_DATE`; drop
   `SimpleDateFormat` and `Date`. Rerun step 1's command. Expected: passes. Commit
   `fix(#132): the token prefix uses the calendar year, not the week-based year`.
-- [ ] **Step 3:** `KeywordSorter` and `SentenceSorter`: `private static final` instance created
+- [x] **Step 3:** `KeywordSorter` and `SentenceSorter`: `private static final` instance created
   eagerly; `compare` returns `Double.compare(o2.getScore(), o1.getScore())`. The existing sorter
   tests pass unchanged. Commit `fix(#132): thread-safe sorter singletons and Double.compare`.
-- [ ] **Step 4, red:** in `DocumentTest`, review focus 4:
+- [x] **Step 4, red:** in `DocumentTest`, review focus 4:
 
   ```java
   @Test
@@ -537,10 +539,10 @@ other `dsh-data` Java files Checkstyle flags, and `dsh-data/checkstyle-suppressi
   ```
 
   Run as in step 1. Expected: fails.
-- [ ] **Step 5, green:** `Document` becomes `final`; the constructors store
+- [x] **Step 5, green:** `Document` becomes `final`; the constructors store
   `originalFileContents.clone()` (null stays null) and the getter returns a clone. Rerun. Expected:
   passes. Commit `fix(#132): Document is final and copies its contents in and out`.
-- [ ] **Step 6:** Fix every Checkstyle finding in `dsh-data`, main and test, and any SpotBugs
+- [x] **Step 6:** Fix every Checkstyle finding in `dsh-data`, main and test, and any SpotBugs
   finding left. `mvn -B clean install -pl dsh-data` to `.logs/mvn-clean-install-data.log`.
   Expected: `maven exit=0`, `You have 0 Checkstyle violations`, SpotBugs `BugInstance size is 0`
   (or the suppressed ones only), `jacoco:check` passing. Commit
@@ -551,16 +553,16 @@ other `dsh-data` Java files Checkstyle flags, and `dsh-data/checkstyle-suppressi
 **Files:** `DocumentSubmissionServiceImpl.java`, `DocumentQueueServiceImpl.java`, the other
 `dsh-rest-api` Java files Checkstyle flags, `dsh-rest-api/spotbugs-exclude.xml`.
 
-- [ ] **Step 1, red:** `mvn -B clean install -pl dsh-rest-api` to
+- [x] **Step 1, red:** `mvn -B clean install -pl dsh-rest-api` to
   `.logs/mvn-clean-install-red-rest-api.log`. Expected: `maven exit=1` at `checkstyle:check`.
   Record the counts in §7.
-- [ ] **Step 2:** `storeDocument` and `document` become `volatile`; delete both
+- [x] **Step 2:** `storeDocument` and `document` become `volatile`; delete both
   `synchronized (this) { this.notifyAll(); }` blocks. The unit tests of both classes pass unchanged.
   Commit `fix(#132): publish the submission state to the async thread and drop dead notifyAll calls`.
-- [ ] **Step 3:** Write `spotbugs-exclude.xml` with §3.5's four suppressions, each a `<Match>` naming
+- [x] **Step 3:** Write `spotbugs-exclude.xml` with §3.5's four suppressions, each a `<Match>` naming
   `<Class>`, `<Bug pattern>` and, where it narrows, `<Method>` or `<Field>`, preceded by its reason
   as an XML comment. Commit `build(#132): suppress four by-design SpotBugs findings in dsh-rest-api`.
-- [ ] **Step 4:** Fix every Checkstyle finding in `dsh-rest-api`, main and test.
+- [x] **Step 4:** Fix every Checkstyle finding in `dsh-rest-api`, main and test.
   `mvn -B clean install -pl dsh-rest-api` to `.logs/mvn-clean-install-rest-api.log`. Expected as
   Task 6 step 6. Commit `style(#132): dsh-rest-api meets the shared Checkstyle ruleset`.
 
@@ -569,38 +571,38 @@ other `dsh-data` Java files Checkstyle flags, and `dsh-data/checkstyle-suppressi
 Nothing in this task is committed. Each sub-step starts from a clean tree and ends with
 `git checkout -- <file>`.
 
-- [ ] **Step 1:** In `dsh-data`'s `Keyword.java`, indent one line with a tab. Run
+- [x] **Step 1:** In `dsh-data`'s `Keyword.java`, indent one line with a tab. Run
   `mvn -B clean install -pl dsh-data` to `.logs/mvn-ac001-tab.log`. Expected: `maven exit=1`,
   `FileTabCharacter`.
-- [ ] **Step 2:** Convert `Keyword.java` to CRLF (`sed -i 's/$/\r/'`). Same command, log
+- [x] **Step 2:** Convert `Keyword.java` to CRLF (`sed -i 's/$/\r/'`). Same command, log
   `.logs/mvn-ac001-crlf.log`. Expected: `maven exit=1`, the CR rule's message.
-- [ ] **Step 3:** In `Document.java`, add an unused `private static final java.text.SimpleDateFormat`
+- [x] **Step 3:** In `Document.java`, add an unused `private static final java.text.SimpleDateFormat`
   field built with `"YYYYMMdd"`. Log `.logs/mvn-ac001-spotbugs.log`. Expected: `maven exit=1` at
   `spotbugs:check`, `FS_BAD_DATE_FORMAT_FLAG_COMBO`.
-- [ ] **Step 4:** After reverting, rerun once, log `.logs/mvn-ac001-green.log`. Expected:
+- [x] **Step 4:** After reverting, rerun once, log `.logs/mvn-ac001-green.log`. Expected:
   `maven exit=0`. Record the four results in §7.
 
 ### Task 9: The documents and the gates (AC002, AC004 to AC006)
 
 **Files:** `pom.xml`, `java-conventions.md`, `CLAUDE.md`, `docs/devops/README.md`.
 
-- [ ] **Step 1:** Gate 1 over the reactor to `.logs/mvn-clean-install.log`. Expected: `maven exit=0`;
+- [x] **Step 1:** Gate 1 over the reactor to `.logs/mvn-clean-install.log`. Expected: `maven exit=0`;
   every module passes `checkstyle:check`, `spotbugs:check` and `jacoco:check` or skips them; unit
   totals Task 1's plus the two new tests.
-- [ ] **Step 2:** Gate 3, Docker running (start it from `D:\Docker\app` if `docker info` fails):
+- [x] **Step 2:** Gate 3, Docker running (start it from `D:\Docker\app` if `docker info` fails):
   `mvn -B clean verify -DintegrationTests -pl dsh-rest-api -amd` to `.logs/mvn-verify-it.log`.
   Expected: `maven exit=0`.
-- [ ] **Step 3:** AC002 and review focus 3: `mvn -B site -pl dsh-data,dsh-rest-api` to
+- [x] **Step 3:** AC002 and review focus 3: `mvn -B site -pl dsh-data,dsh-rest-api` to
   `.logs/mvn-site.log`, after step 1 installed everything. Expected: `maven exit=0`;
   `target/site/checkstyle.html` and `target/site/spotbugs.html` exist in both modules and report no
   violation. If the Checkstyle report cannot load the ruleset, apply §3.9's fallback in parent-poms
   `products`, reinstall, rerun, and record it in §7.
-- [ ] **Step 4:** AC003's half that holds now: `git grep -n -i -E 'checkstyle|spotbugs' -- '*pom.xml'`.
+- [x] **Step 4:** AC003's half that holds now: `git grep -n -i -E 'checkstyle|spotbugs' -- '*pom.xml'`.
   Expected: no hit.
-- [ ] **Step 5:** §3.6's edits to `java-conventions.md`, `CLAUDE.md` and `docs/devops/README.md`;
+- [x] **Step 5:** §3.6's edits to `java-conventions.md`, `CLAUDE.md` and `docs/devops/README.md`;
   the pin is written as 3.11.3, which Task 10 makes true. markdownlint over the three with
   `--config .markdownlint.json`. Expected: no error.
-- [ ] **Step 6:** Count the suppressions in every `checkstyle-suppressions.xml` and
+- [x] **Step 6:** Count the suppressions in every `checkstyle-suppressions.xml` and
   `spotbugs-exclude.xml` (AC005). Write the versions, counts, totals and results into §7. Commit
   `build(#132): build against parent-poms 3.11.3-SNAPSHOT` (`pom.xml`), then
   `docs(#132): the Checkstyle and SpotBugs conventions` (the three documents and this spec).
@@ -623,9 +625,114 @@ Nothing in this task is committed. Each sub-step starts from a clean tree and en
   only this spec. Gate 1 again, as Task 9 step 1. Expected: the same result.
 - [ ] **Step 4:** Commit `build(#132): pin the parent to the released parent-poms 3.11.3`. Fill in
   §7's release rows and commit `docs(#132): record the release and the re-pin`.
-- [ ] **Step 5:** Comment on `#132` naming `parent-poms#<n>` and 3.11.3, after the owner approves the
+- [ ] **Step 5:** Comment on `#132` naming `parent-poms#116` and 3.11.3, after the owner approves the
   text.
 
 ## 7. Verification results
 
-Filled in during the build.
+Built on 2026-11-27, Maven 3.9.16, JDK 17.0.20.1, against parent-poms `3.11.3-SNAPSHOT` installed
+locally from branch `issue-116-shared-checkstyle-ruleset`. Logs in `.logs/`, not committed.
+
+### 7.1 Versions (Task 2 step 4)
+
+| Artifact | Version | Why |
+|---|---|---|
+| `maven-checkstyle-plugin` | 3.6.0 | Latest on Maven Central |
+| `com.puppycrawl.tools:checkstyle` | 12.3.1 | Latest that runs on Java 17: 13.0 and later are compiled for Java 21 (class major 65), 12.3.1 for 17 (61), checked in each jar |
+| `spotbugs-maven-plugin` | 4.10.5.0 | Latest; SpotBugs 4.10.5, compiled for Java 11 |
+
+The probe in §2.2 used Checkstyle 9.3, so its counts are not directly comparable with 7.3's.
+
+### 7.2 Baseline (Task 1) and the tab conversion (Tasks 3 and 4)
+
+- Task 1, gate 1 on the untouched branch: `maven exit=0`. Unit totals: `dsh-data` 71,
+  `dsh-rest-api` 43; no other module has tests.
+- Task 3, `f86b77f94`: `git add --renormalize .` changed nothing. Binary types listed by
+  `git ls-files --eol`: `jpg` and `pdf`; `jar` and `png`, named in §3.4, were added though the
+  repository holds none. A clone made with `core.autocrlf=true`: 0 files `w/crlf` (review focus 1).
+- Task 4, `f4dbf6a52`: 29 Java files expanded, `git diff -w` empty. Every tab that was not leading
+  indentation was trailing whitespace, none inside a literal. Gate 1 after it: `maven exit=0`,
+  totals 71 and 43. `.git-blame-ignore-revs` in `23e0ddd8f`.
+
+### 7.3 Findings and dispositions (Tasks 5 to 7)
+
+Checkstyle, Java only (see 7.6), main and test sources:
+
+| Module | Main | Test | Total | Largest groups |
+|---|---|---|---|---|
+| `dsh-data` | 57 | 58 | 115 | `NeedBraces` 38, `MissingJavadocMethod` 17, `MissingJavadocType` 13, `LineLength` 13, `CustomImportOrder` 12 |
+| `dsh-rest-api` | 87 | 111 | 198 | `CustomImportOrder` 92, `MissingJavadocMethod` 28, `MissingJavadocType` 11, `SummaryJavadoc` 9 |
+
+All 313 are fixed, none suppressed, except the six `AbbreviationAsWordInName` findings on `*IT`
+class names, cleared upstream (7.6). SpotBugs at effort Max, threshold Medium: the 19 findings of
+§2.2, every one with §3.5's disposition except one:
+
+| Finding | Disposition | Commit |
+|---|---|---|
+| `FS_BAD_DATE_FORMAT_FLAG_COMBO` | Fixed, test first: red `expected: <20241230> but was: <20251230>` | `5a5341ea0` |
+| `SING_SINGLETON_GETTER_NOT_SYNCHRONIZED` ×2, `CO_COMPARETO_INCORRECT_FLOATING` ×2 | Fixed; sorter tests unchanged | `560aca4b6` |
+| `CT_CONSTRUCTOR_THROW` ×5, `EI_EXPOSE_REP`/`EI_EXPOSE_REP2` on `Document` | Fixed, test first: two tests, one per constructor storing contents, red `expected: <1> but was: <9>` | `9b2e1a654` |
+| `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `NN_NAKED_NOTIFY` ×2 | Fixed; the only `wait` calls confirmed to be `DocumentResourceIT`'s own | `d6c227176` |
+| `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` on `DocumentSubmissionException` | Suppressed, as planned | `c5ae0af92` |
+| `EI_EXPOSE_REP2` on `DocumentEnqueueResponseMessageHandler.setDocument` | Suppressed, as planned | `c5ae0af92` |
+| `EI_EXPOSE_REP2` on `DocumentSubmissionServiceImpl.setMessageHandler` | **Changed: deleted, not suppressed.** The setter has no caller in main or test sources, and the field is injected by `@Autowired` on the field | `c5ae0af92` |
+
+Other changes the fixes made: two empty test methods that held only a comment deleted
+(`DocumentQueueServiceImplTest.setUp`, `DocumentSubmissionServiceImplTest.before`);
+`DocumentResourceITConfiguration` moved to its own file, same package. Commits `7852c42ca` and
+`a1e99f678`.
+
+### 7.4 AC001: the checks fail the build (Task 8)
+
+Each on `mvn -B clean install -pl dsh-data`, each change reverted with `git checkout` afterwards:
+
+| Change | Result |
+|---|---|
+| A tab indenting one line of `Keyword.java` | `maven exit=1` at `checkstyle:check`: `FileTabCharacter`, and `Indentation` for the same line |
+| `Keyword.java` converted to CRLF | `maven exit=1` at `checkstyle:check`: `RegexpMultiline`, "The file has a CR line ending", once per line |
+| An unused `SimpleDateFormat("YYYYMMdd")` field in `Document.java` | `maven exit=1` at `spotbugs:check`: `FS_BAD_DATE_FORMAT_FLAG_COMBO` |
+| Reverted | `maven exit=0`, 0 Checkstyle violations, `BugInstance size is 0` |
+
+Not in the plan, added because the suppression file is optional and a mis-expanded path would be
+ignored silently: the tab again, with a temporary `dsh-data/checkstyle-suppressions.xml` suppressing
+`FileTabCharacter|Indentation` on `Keyword.java`. `maven exit=0`, 0 violations: `products`'
+`propertyExpansion` resolves `${project.basedir}` on Windows.
+
+### 7.5 The gates and the documents (Task 9)
+
+- Gate 1, `mvn -B clean install`: `maven exit=0`. All nine modules run `checkstyle:check` and
+  `spotbugs:check`, passing or skipping (review focus 2). Unit totals `dsh-data` 74 (71 and the
+  three new tests), `dsh-rest-api` 43. `jacoco:check` met in both.
+- Gate 3, `mvn -B clean verify -DintegrationTests -pl dsh-rest-api -amd`: `maven exit=0`, 25
+  integration tests (`DocumentResourceHttpIT` 10, `DocumentResourceIT` 7, `DshRestApplicationIT` 3,
+  `PersistenceSelectionIT` 4, `PostmanCollectionsIT` 1).
+- AC002, `mvn -B site -pl dsh-data,dsh-rest-api`: `maven exit=0`, 43 minutes. Both modules have
+  `checkstyle.html` and `spotbugs.html`, all reporting 0: Checkstyle over 20 files in `dsh-data` and 30
+  in `dsh-rest-api`, main and test sources; SpotBugs over 29 and 14 classes. The Checkstyle report
+  names `mriss/checkstyle.xml`, so the reporting plugin took the build section's dependency on
+  `build-tools`, and the test sources in its count show the inherited configuration applied. §3.9's
+  fallback was not needed (review focus 3).
+- AC003, the half that holds now: the only hit of `checkstyle|spotbugs` in a DSH POM is the comment
+  on the root `<parent>`; no plugin configuration.
+- AC005: one suppression file, `dsh-rest-api/spotbugs-exclude.xml`, 3 entries, each preceded by its
+  reason (`9ea21a76a` gave the third its own). No `checkstyle-suppressions.xml`.
+- AC006: §3.6's edits; markdownlint clean on the three documents. The release date in
+  `docs/devops/README.md` is added at Task 10.
+
+### 7.6 Changes upstream beyond §3.3
+
+parent-poms#116's branch carries two changes found by this build, each recorded in its spec:
+
+- `7d1d58ce`: `includeResources` and `includeTestResources` false, so Checkstyle reads Java only, as
+  §3.4 assumed. With the defaults it read `dsh-data`'s `target/test-classes`, which DSH's
+  `maven-remote-resources-plugin` execution attaches as a test resource root, and failed
+  `NewlineAtEndOfFile` on the empty `property.properties` files.
+- `a4de8a37`: `AbbreviationAsWordInName` allows `IT`. The root POM's surefire and failsafe split tests
+  by the `*IT` suffix, so the shared ruleset rejected names the shared build requires.
+
+One deliberate reading of §3.3: the checker's severity is a fixed `error`, not Google's
+`${org.checkstyle.google.severity}` with a new default, so that no `-D` property can lower it.
+
+### 7.7 The release and the re-pin (Task 10)
+
+Pending: after step 5's review and the owner's go.

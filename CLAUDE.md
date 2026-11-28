@@ -74,7 +74,7 @@ status. `.logs/` is gitignored; never commit a build log. In `ci.yml` do **not**
 GitHub Actions already captures the output.
 
 Upgrading the parent version is a deliberate, manual edit to the root `pom.xml`. CI never
-rebuilds `parent-poms`. The parent is the released 3.11.2 since `#120`, so `ci.yml` does not pass
+rebuilds `parent-poms`. The parent is the released 3.11.3 since `#132`, so `ci.yml` does not pass
 `-U`. The release wrappers build through reusable workflows in `parent-poms`, which set their own
 flags. See `docs/devops/README.md`, "Parent POM", for why.
 
@@ -105,6 +105,8 @@ each is and when each is required — are in `.github/copilot/rules/testing-patt
    by `jacoco:check` bound to `verify`, plus the `enforce-coverage-data-exists` guard that fails a
    module which produced no coverage data at all. **Both are inherited from
    `MRISS-Projects/parent-poms`, not declared here — grepping this repository will not find them.**
+   Checkstyle and SpotBugs are bound to `verify` the same way, inherited from parent-poms, and fail
+   the build on any finding; see "Code Style" in `.github/copilot/rules/java-conventions.md`.
 3. **The local integration gate, conditional.** When a story changes code that touches an external
    system (RabbitMQ, or any other service outside the JVM) or a REST API entry point,
    run `mvn -B clean verify -DintegrationTests -pl <changed modules> -amd` after gate 1 passes. The

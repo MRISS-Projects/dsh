@@ -78,7 +78,18 @@
 
 ## Code Style
 
-- Follow Google Java Style Guide
+- Follow Google Java Style Guide, except indentation: four spaces, never tabs
 - Maximum line length: 120 characters
+- Line endings are LF, in every text file (`.gitattributes`)
+- Checkstyle and SpotBugs enforce this at `verify`, and either fails the build on any finding. Their
+  configuration is inherited from `MRISS-Projects/parent-poms`: the ruleset is `mriss/checkstyle.xml`
+  in its `build-tools` module, Google's `google_checks.xml` with the changes above, and the plugin
+  setup is in its `products/pom.xml`. Grepping this repository will not find either.
+- A finding is fixed. When a fix would be wrong, it is suppressed in the module's
+  `checkstyle-suppressions.xml` or `spotbugs-exclude.xml`, each entry preceded by an XML comment
+  giving its reason, never by weakening the shared ruleset. `-Dcheckstyle.skip` and `-Dspotbugs.skip`
+  exist, but no quality gate may be run with them.
+- The conversion from tabs is listed in `.git-blame-ignore-revs`. GitHub's blame view reads it; for
+  a local `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once
 - Use `final` for local variables and parameters where possible
 - Avoid raw types; always parameterise generics
