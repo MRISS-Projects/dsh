@@ -15,6 +15,10 @@ import org.springframework.stereotype.Component;
  *
  * <p>An id, a file hash and a token each belong to one document at most, so every lookup is a
  * single map read.
+ *
+ * <p>The store is copy-on-write: an instance in {@code documentsById} is never changed after it is
+ * put there. A write puts a new copy and a read returns a fresh one, so a read needs no lock and
+ * never sees part of a write.
  */
 @Component
 @ConditionalOnProperty(name = "dsh.persistence", havingValue = "memory", matchIfMissing = true)
@@ -26,8 +30,9 @@ public class InMemoryDocumentDao implements DocumentDao {
 
     /**
      * Gives a document with no id a new one, on the instance itself, as the submission flow
-     * expects. Storing a document again under its id replaces its record. A file hash or a token
-     * that belongs to another document is rejected with an {@link IllegalStateException}.
+     * expects, and keeps a copy of it. Storing a document again under its id replaces its record.
+     * A file hash or a token that belongs to another document is rejected with an
+     * {@link IllegalStateException}.
      */
     @Override
     public synchronized String storeDocument(Document document) {
@@ -48,7 +53,7 @@ public class InMemoryDocumentDao implements DocumentDao {
             id = UUID.randomUUID().toString();
             document.setId(id);
         }
-        documentsById.put(id, document);
+        documentsById.put(id, document.copy());
         idsByHash.put(document.getFileHash(), id);
         idsByToken.put(document.getToken(), id);
         return id;
@@ -56,7 +61,7 @@ public class InMemoryDocumentDao implements DocumentDao {
 
     @Override
     public Document findDocumentById(String id) {
-        return id == null ? null : documentsById.get(id);
+        return copyOf(id == null ? null : documentsById.get(id));
     }
 
     @Override
@@ -76,8 +81,12 @@ public class InMemoryDocumentDao implements DocumentDao {
         idsByToken.clear();
     }
 
+    private static Document copyOf(Document stored) {
+        return stored == null ? null : stored.copy();
+    }
+
     private Document findByIndex(Map<String, String> index, String key) {
         String id = key == null ? null : index.get(key);
-        return id == null ? null : documentsById.get(id);
+        return copyOf(id == null ? null : documentsById.get(id));
     }
 }
