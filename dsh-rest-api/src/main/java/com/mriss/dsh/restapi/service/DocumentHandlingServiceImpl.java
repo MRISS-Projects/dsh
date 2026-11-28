@@ -1,14 +1,17 @@
 package com.mriss.dsh.restapi.service;
 
+import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.models.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.mriss.dsh.data.document.dao.DocumentDao;
-import com.mriss.dsh.data.models.Document;
-
+/**
+ * Document operations of the REST layer, delegated to the {@link DocumentDao} the persistence
+ * property selects.
+ */
 @Service
 public class DocumentHandlingServiceImpl implements DocumentHandlingService {
-    
+
     @Autowired
     private DocumentDao dao;
 
@@ -27,6 +30,4 @@ public class DocumentHandlingServiceImpl implements DocumentHandlingService {
         Document d = dao.findDocumentByToken(token);
         return d;
     }
-
-    
 }

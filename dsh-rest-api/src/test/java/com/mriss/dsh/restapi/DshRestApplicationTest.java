@@ -3,14 +3,13 @@ package com.mriss.dsh.restapi;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import com.mriss.dsh.restapi.dto.DocumentStatusDto;
+import com.mriss.dsh.restapi.dto.TokenDto;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-
-import com.mriss.dsh.restapi.dto.DocumentStatusDto;
-import com.mriss.dsh.restapi.dto.TokenDto;
 
 /**
  * Unit tests for {@link DshRestApplication} and its DTOs, with no Spring context.

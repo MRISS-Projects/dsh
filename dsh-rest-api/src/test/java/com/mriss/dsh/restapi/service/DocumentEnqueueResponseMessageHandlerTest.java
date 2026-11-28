@@ -1,11 +1,18 @@
 package com.mriss.dsh.restapi.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.mriss.dsh.data.models.Document;
+import com.mriss.dsh.data.models.DocumentStatus;
+import com.mriss.dsh.data.models.TransitionType;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,16 +21,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.SubscribableChannel;
 import org.springframework.messaging.support.GenericMessage;
-
-import com.mriss.dsh.data.models.Document;
-import com.mriss.dsh.data.models.DocumentStatus;
-import com.mriss.dsh.data.models.TransitionType;
-
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Unit tests for {@link DocumentEnqueueResponseMessageHandler}.
@@ -42,6 +39,7 @@ public class DocumentEnqueueResponseMessageHandlerTest {
 
     private Document document;
 
+    /** Reads the fixture document, moves it to QUEUED_FOR_INDEXING and hands it to the handler. */
     @BeforeEach
     public void setUp() throws Exception {
         try (InputStream is = new FileInputStream(new File("target/test-classes/pdf/bbc-news-1.pdf"))) {

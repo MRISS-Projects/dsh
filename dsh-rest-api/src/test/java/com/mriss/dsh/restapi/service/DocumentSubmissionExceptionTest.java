@@ -4,9 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import org.junit.jupiter.api.Test;
-
 import com.mriss.dsh.data.models.Document;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests for all constructors and accessors of {@link DocumentSubmissionException}.

@@ -11,10 +11,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
-
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -37,6 +35,12 @@ public class PostmanCollectionsIT {
     /** The read timeout DocumentResourceHttpIT uses. */
     private static final String REQUEST_TIMEOUT_MILLIS = "60000";
 
+    /**
+     * Runs every Postman collection with newman against the server the build started, one dynamic
+     * test per collection.
+     *
+     * @return a test per collection
+     */
     @TestFactory
     public Stream<DynamicTest> everyCollection_shouldPassAgainstTheServer() {
         String baseUrl = required("dsh.it.baseUrl");

@@ -3,10 +3,11 @@ package com.mriss.dsh.restapi.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
+import com.mriss.dsh.data.models.DocumentStatus;
+import com.mriss.dsh.restapi.rest.DocumentResource;
 import java.io.File;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.ParameterizedTypeReference;
@@ -23,9 +24,6 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
-
-import com.mriss.dsh.data.models.DocumentStatus;
-import com.mriss.dsh.restapi.rest.DocumentResource;
 
 /**
  * Calls the REST API over HTTP against the server that the {@code http-integration-tests} profile
@@ -48,12 +46,13 @@ public class DocumentResourceHttpIT {
     private static final int READ_TIMEOUT_MILLIS = 60_000;
 
     private static final ParameterizedTypeReference<Map<String, Object>> JSON =
-            new ParameterizedTypeReference<Map<String, Object>>() { };
+            new ParameterizedTypeReference<Map<String, Object>>() {};
 
     private RestTemplate rest;
 
     private String baseUrl;
 
+    /** Reads the server's base URL and builds a client with timeouts, before each test. */
     @BeforeEach
     public void setUp() {
         baseUrl = System.getProperty(BASE_URL_PROPERTY);
@@ -151,7 +150,8 @@ public class DocumentResourceHttpIT {
     @Test
     @SuppressWarnings("unchecked")
     public void apiDocs_shouldListTheDocumentEndpoints() {
-        ResponseEntity<Map<String, Object>> response = rest.exchange(baseUrl + "/v3/api-docs", HttpMethod.GET, null, JSON);
+        ResponseEntity<Map<String, Object>> response =
+                rest.exchange(baseUrl + "/v3/api-docs", HttpMethod.GET, null, JSON);
 
         assertJson(response, HttpStatus.OK);
         assertThat((Map<String, Object>) response.getBody().get("paths"))
@@ -160,7 +160,8 @@ public class DocumentResourceHttpIT {
 
     @Test
     public void swaggerUi_shouldBeServedAtTheReadmeLink() {
-        ResponseEntity<String> response = rest.exchange(baseUrl + "/swagger-ui.html", HttpMethod.GET, null, String.class);
+        ResponseEntity<String> response =
+                rest.exchange(baseUrl + "/swagger-ui.html", HttpMethod.GET, null, String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getContentType()).isNotNull();
@@ -186,7 +187,8 @@ public class DocumentResourceHttpIT {
 
     @Test
     public void swaggerConfig_shouldPointTheUiAtTheApiDocs() {
-        ResponseEntity<Map<String, Object>> response = rest.exchange(baseUrl + "/v3/api-docs/swagger-config", HttpMethod.GET, null, JSON);
+        ResponseEntity<Map<String, Object>> response =
+                rest.exchange(baseUrl + "/v3/api-docs/swagger-config", HttpMethod.GET, null, JSON);
 
         assertJson(response, HttpStatus.OK);
         assertThat(response.getBody()).containsEntry("url", "/v3/api-docs");

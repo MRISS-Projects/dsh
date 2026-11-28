@@ -3,18 +3,16 @@ package com.mriss.dsh.restapi.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.document.dao.memory.InMemoryDocumentDao;
+import com.mriss.dsh.restapi.DshRestApplication;
 import java.util.Map;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.NestedExceptionUtils;
-
-import com.mriss.dsh.data.document.dao.DocumentDao;
-import com.mriss.dsh.data.document.dao.memory.InMemoryDocumentDao;
-import com.mriss.dsh.restapi.DshRestApplication;
 
 /**
  * Which {@link DocumentDao} the application runs with, by {@code dsh.persistence} (ADR-003,
@@ -28,6 +26,7 @@ public class PersistenceSelectionIT {
 
     private ConfigurableApplicationContext context;
 
+    /** Closes the context the test started, if it started one. */
     @AfterEach
     public void tearDown() {
         if (context != null) {

@@ -10,11 +10,15 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.models.Document;
+import com.mriss.dsh.data.models.DocumentStatus;
+import com.mriss.dsh.data.models.Keyword;
+import com.mriss.dsh.data.models.Sentence;
+import com.mriss.dsh.data.models.TransitionType;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,17 +26,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.support.GenericMessage;
 
-import com.mriss.dsh.data.document.dao.DocumentDao;
-import com.mriss.dsh.data.models.Document;
-import com.mriss.dsh.data.models.DocumentStatus;
-import com.mriss.dsh.data.models.Keyword;
-import com.mriss.dsh.data.models.Sentence;
-import com.mriss.dsh.data.models.TransitionType;
-
 /**
  * Unit tests for {@link DocumentSubmissionServiceImpl}.
- * <p>
- * Both the document store ({@link DocumentDao}) and RabbitMQ ({@link DocumentQueueService})
+ *
+ * <p>Both the document store ({@link DocumentDao}) and RabbitMQ ({@link DocumentQueueService})
  * are mocked. The RabbitMQ mock simulates an ACK by invoking the real
  * {@link DocumentEnqueueResponseMessageHandler} so that document status
  * transitions are still exercised for coverage.
@@ -52,12 +49,6 @@ public class DocumentSubmissionServiceImplTest {
     @InjectMocks
     private DocumentSubmissionServiceImpl service;
 
-    @BeforeEach
-    public void before() {
-        // By default the mock messageHandler does nothing – individual tests
-        // override behaviour as needed.
-    }
-
     // -------------------------------------------------------------------------
     // getTokenFromDocument
     // -------------------------------------------------------------------------
@@ -72,7 +63,7 @@ public class DocumentSubmissionServiceImplTest {
     }
 
     /**
-     * useCache=false: always creates a fresh document and returns its token.
+     * With {@code useCache=false}: always creates a fresh document and returns its token.
      */
     @Test
     public void testGetTokenFromDocumentNoCaching() throws Exception {
@@ -83,7 +74,7 @@ public class DocumentSubmissionServiceImplTest {
     }
 
     /**
-     * useCache=true and document not yet processed: returns token and flags for storage.
+     * With {@code useCache=true} and document not yet processed: returns token and flags for storage.
      */
     @Test
     public void testGetTokenFromDocumentCacheMiss() throws Exception {
@@ -94,7 +85,7 @@ public class DocumentSubmissionServiceImplTest {
     }
 
     /**
-     * useCache=true and document already processed: returns the cached token.
+     * With {@code useCache=true} and document already processed: returns the cached token.
      */
     @Test
     public void testGetTokenFromDocumentCacheHit() throws Exception {
@@ -109,7 +100,7 @@ public class DocumentSubmissionServiceImplTest {
     }
 
     /**
-     * useCache=false and the file is already stored and processed: a file is stored once, so
+     * With {@code useCache=false} and the file is already stored and processed: a file is stored once, so
      * the stored document's token is returned and that document is queued again from the start.
      */
     @Test
@@ -130,7 +121,7 @@ public class DocumentSubmissionServiceImplTest {
     }
 
     /**
-     * useCache=true and the file is stored but not processed: there is no result to reuse, so
+     * With {@code useCache=true} and the file is stored but not processed: there is no result to reuse, so
      * the stored document's token is returned and that document is queued again.
      */
     @Test
@@ -149,7 +140,7 @@ public class DocumentSubmissionServiceImplTest {
     }
 
     /**
-     * useCache=true and the stored document has keywords but no sentences: its processing did
+     * With {@code useCache=true} and the stored document has keywords but no sentences: its processing did
      * not finish, so the result is not reused and the document is queued again.
      */
     @Test
@@ -237,7 +228,9 @@ public class DocumentSubmissionServiceImplTest {
     @Test
     public void testStoreDocumentAndQueueForProcessingError() throws Exception {
         when(docHandlingService.storeDocument(any(Document.class))).thenReturn("stored-id-002");
-        doAnswer(inv -> { throw new RuntimeException("Broker unavailable"); })
+        doAnswer(inv -> {
+            throw new RuntimeException("Broker unavailable");
+        })
                 .when(docQueueService).enqueueDocumentId(org.mockito.ArgumentMatchers.nullable(String.class), any());
 
         tokenFor("target/test-classes/pdf/edition.cnn.com-1.pdf", "Emails show Trump Tower meeting follow-up", false);
