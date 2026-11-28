@@ -14,11 +14,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.models.Document;
+import com.mriss.dsh.data.models.DocumentStatus;
+import com.mriss.dsh.data.models.Keyword;
+import com.mriss.dsh.data.models.Sentence;
+import com.mriss.dsh.restapi.DshRestApplication;
+import com.mriss.dsh.restapi.dto.TokenDto;
+import com.mriss.dsh.restapi.rest.DocumentResource;
+import com.mriss.dsh.restapi.service.DocumentEnqueueMessageHandler;
+import com.mriss.dsh.restapi.service.DocumentQueueService;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.nio.charset.Charset;
-
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,14 +35,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -43,24 +50,12 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.filter.RequestContextFilter;
-
-import com.mriss.dsh.data.document.dao.DocumentDao;
-import com.mriss.dsh.data.models.Document;
-import com.mriss.dsh.data.models.DocumentStatus;
-import com.mriss.dsh.data.models.Keyword;
-import com.mriss.dsh.data.models.Sentence;
-import com.mriss.dsh.restapi.DshRestApplication;
-import com.mriss.dsh.restapi.dto.TokenDto;
-import com.mriss.dsh.restapi.rest.DocumentResource;
-import com.mriss.dsh.restapi.service.DocumentQueueService;
-import com.mriss.dsh.restapi.service.DocumentEnqueueMessageHandler;
-
 import tools.jackson.databind.ObjectMapper;
 
 /**
  * Integration tests for {@link DocumentResource} using Spring MockMvc.
- * <p>
- * The document store ({@link DocumentDao}) and RabbitMQ ({@link DocumentQueueService})
+ *
+ * <p>The document store ({@link DocumentDao}) and RabbitMQ ({@link DocumentQueueService})
  * are replaced with Mockito mocks, so that each test drives the statuses itself.
  * The RabbitMQ mock simulates an ACK to drive the document through its
  * full status lifecycle, exercising all production code paths.
@@ -71,7 +66,7 @@ import tools.jackson.databind.ObjectMapper;
 @ContextConfiguration(locations = {"classpath:/abstract-web-request-context.xml"}, classes = {DshRestApplication.class})
 public class DocumentResourceIT {
 
-    final static Logger logger = LoggerFactory.getLogger(DocumentResourceIT.class);
+    static final Logger logger = LoggerFactory.getLogger(DocumentResourceIT.class);
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -96,6 +91,7 @@ public class DocumentResourceIT {
     @Autowired
     private File testFile2;
 
+    /** Builds MockMvc over the web application context, before each test. */
     @BeforeEach
     public void setup() {
         this.mockMvc = MockMvcBuilders
@@ -157,18 +153,20 @@ public class DocumentResourceIT {
                 .andReturn();
 
         // Allow async storeDocumentAndQueueForProcessing to complete
-        synchronized (this) { this.wait(2000); }
+        synchronized (this) {
+            this.wait(2000);
+        }
 
         endRequest();
 
         String body = result.getResponse().getContentAsString();
         logger.info("Submit response: {}", body);
-        TokenDto tDto = new ObjectMapper().readerFor(TokenDto.class).readValue(body);
+        TokenDto tokenDto = new ObjectMapper().readerFor(TokenDto.class).readValue(body);
 
         // Stub findDocumentByToken so status endpoint also works in follow-up call
         Document stored = documentFrom(testFile1, "Russia-Trump: FBI chief Wray defends agency");
         stored.transitionStatus(com.mriss.dsh.data.models.TransitionType.SUCCESS);
-        when(dao.findDocumentByToken(tDto.getToken())).thenReturn(stored);
+        when(dao.findDocumentByToken(tokenDto.getToken())).thenReturn(stored);
     }
 
     /**
@@ -192,7 +190,9 @@ public class DocumentResourceIT {
                 .andExpect(jsonPath("message", notNullValue()))
                 .andReturn();
 
-        synchronized (this) { this.wait(1000); }
+        synchronized (this) {
+            this.wait(1000);
+        }
         endRequest();
 
         logger.info("Error response: {}", result.getResponse().getContentAsString());
@@ -219,11 +219,13 @@ public class DocumentResourceIT {
                         .param("title", "Emails show Trump Tower meeting follow-up"))
                 .andExpect(status().isOk())
                 .andReturn();
-        synchronized (this) { this.wait(2000); }
+        synchronized (this) {
+            this.wait(2000);
+        }
         endRequest();
 
         String body = submitResult.getResponse().getContentAsString();
-        TokenDto tDto = new ObjectMapper().readerFor(TokenDto.class).readValue(body);
+        final TokenDto tokenDto = new ObjectMapper().readerFor(TokenDto.class).readValue(body);
 
         // Prepare a document in success state for the status check
         Document d = documentFrom(testFile2, "Emails show Trump Tower meeting follow-up");
@@ -231,10 +233,10 @@ public class DocumentResourceIT {
         d.addSentence(new Sentence("test sentence", 0.6, 1));
         d.transitionStatus(com.mriss.dsh.data.models.TransitionType.NEUTRAL);
         d.transitionStatus(com.mriss.dsh.data.models.TransitionType.SUCCESS);
-        when(dao.findDocumentByToken(tDto.getToken())).thenReturn(d);
+        when(dao.findDocumentByToken(tokenDto.getToken())).thenReturn(d);
 
         startRequest();
-        mockMvc.perform(get("/v1/dsh/document/status/" + tDto.getToken()))
+        mockMvc.perform(get("/v1/dsh/document/status/" + tokenDto.getToken()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(contentType))
                 .andExpect(jsonPath("status",
@@ -326,28 +328,16 @@ public class DocumentResourceIT {
         }
     }
 
+    /** Opens a request scope, as a servlet container does, for the request-scoped submission service. */
     protected void startRequest() {
         request = new MockHttpServletRequest();
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request), true);
     }
 
+    /** Completes and closes the request scope {@link #startRequest()} opened. */
     protected void endRequest() {
         ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).requestCompleted();
         RequestContextHolder.resetRequestAttributes();
         request = null;
-    }
-}
-
-@Configuration
-class DocumentResourceITConfiguration {
-
-    @Bean(name = "testFile1")
-    public File getTestFile1() {
-        return new File("target/test-classes/pdf/bbc-news-1.pdf");
-    }
-
-    @Bean(name = "testFile2")
-    public File getTestFile2() {
-        return new File("target/test-classes/pdf/edition.cnn.com-1.pdf");
     }
 }

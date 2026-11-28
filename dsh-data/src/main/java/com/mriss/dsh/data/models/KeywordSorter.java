@@ -2,26 +2,23 @@ package com.mriss.dsh.data.models;
 
 import java.util.Comparator;
 
+/**
+ * Orders keywords by descending score. A singleton: {@link #getInstance()}.
+ */
 public class KeywordSorter implements Comparator<Keyword> {
-	
-	private static KeywordSorter INSTANCE = null;
-	
-	private KeywordSorter() {
-		
-	}
-	
-	public static KeywordSorter getInstance() {
-		if (INSTANCE == null) {
-			INSTANCE = new KeywordSorter();
-		}
-		return INSTANCE;
-	}
 
-	@Override
-	public int compare(Keyword o1, Keyword o2) {
-		if (o1.getScore() > o2.getScore()) return -1;
-		else if (o1.getScore() < o2.getScore()) return 1;
-		else return 0;
-	}
+    private static final KeywordSorter INSTANCE = new KeywordSorter();
+
+    private KeywordSorter() {
+    }
+
+    public static KeywordSorter getInstance() {
+        return INSTANCE;
+    }
+
+    @Override
+    public int compare(Keyword o1, Keyword o2) {
+        return Double.compare(o2.getScore(), o1.getScore());
+    }
 
 }

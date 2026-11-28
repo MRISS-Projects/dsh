@@ -7,8 +7,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.models.Document;
 import java.io.File;
-
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,19 +20,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.mriss.dsh.data.document.dao.DocumentDao;
-import com.mriss.dsh.data.models.Document;
-
 /**
  * Tests for {@link DocumentHandlingServiceImpl}.
- * <p>
- * The document store ({@link DocumentDao}) is mocked; the real service logic is exercised
+ *
+ * <p>The document store ({@link DocumentDao}) is mocked; the real service logic is exercised
  * through the mocked DAO, with no Spring context.
  */
 @ExtendWith(MockitoExtension.class)
 public class DocumentHandlingServiceImplTest {
 
-    final static Logger logger = LoggerFactory.getLogger(DocumentHandlingServiceImplTest.class);
+    static final Logger logger = LoggerFactory.getLogger(DocumentHandlingServiceImplTest.class);
 
     /** Mock document store. */
     @Mock
@@ -42,6 +40,7 @@ public class DocumentHandlingServiceImplTest {
 
     private Document docForTest1;
 
+    /** Builds the fixture document from a PDF, before each test. */
     @BeforeEach
     public void before() throws Exception {
         docForTest1 = new Document(
@@ -65,7 +64,8 @@ public class DocumentHandlingServiceImplTest {
     }
 
     /**
-     * Verifies that {@code getDocumentByHash} delegates to the DAO:
+     * Verifies that {@code getDocumentByHash} delegates to the DAO.
+     *
      * <ol>
      *   <li>No matching document → returns {@code null}.</li>
      *   <li>A document has that hash → returns it, processed or not.</li>

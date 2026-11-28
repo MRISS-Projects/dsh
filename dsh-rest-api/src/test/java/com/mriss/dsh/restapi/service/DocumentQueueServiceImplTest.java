@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -18,8 +17,8 @@ import org.springframework.messaging.SubscribableChannel;
 
 /**
  * Unit tests for {@link DocumentQueueServiceImpl}.
- * <p>
- * RabbitMQ is mocked at the Spring Integration channel level: both
+ *
+ * <p>RabbitMQ is mocked at the Spring Integration channel level: both
  * {@code toRabbit} ({@link MessageChannel}) and {@code toRabbitResponse}
  * ({@link SubscribableChannel}) are replaced with Mockito mocks so no
  * real broker connection is required.
@@ -41,11 +40,6 @@ public class DocumentQueueServiceImplTest {
 
     @InjectMocks
     private DocumentQueueServiceImpl service;
-
-    @BeforeEach
-    public void setUp() {
-        // Ensure a clean state before each test.
-    }
 
     /**
      * Verifies that {@link DocumentQueueServiceImpl#enqueueDocumentId} subscribes

@@ -3,6 +3,9 @@ package com.mriss.dsh.restapi.integration;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.restapi.DshRestApplication;
+import com.mriss.dsh.restapi.service.DocumentQueueService;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,10 +14,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-
-import com.mriss.dsh.data.document.dao.DocumentDao;
-import com.mriss.dsh.restapi.DshRestApplication;
-import com.mriss.dsh.restapi.service.DocumentQueueService;
 
 /**
  * Smoke test for the Spring application context.
@@ -25,7 +24,7 @@ import com.mriss.dsh.restapi.service.DocumentQueueService;
 @ActiveProfiles("test")
 public class DshRestApplicationIT {
 
-    final static Logger logger = LoggerFactory.getLogger(DshRestApplicationIT.class);
+    static final Logger logger = LoggerFactory.getLogger(DshRestApplicationIT.class);
 
     /** Mock document store – stands in for the selected implementation. */
     @MockitoBean

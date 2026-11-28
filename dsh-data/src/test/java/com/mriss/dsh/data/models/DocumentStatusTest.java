@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
-
 import org.junit.jupiter.api.Test;
 
+/**
+ * Unit tests for {@link DocumentStatus}: descriptions, messages and every transition.
+ */
 public class DocumentStatusTest {
 
     @Test

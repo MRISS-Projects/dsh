@@ -3,18 +3,16 @@ package com.mriss.dsh.restapi.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import com.mriss.dsh.data.document.dao.DocumentDao;
+import com.mriss.dsh.data.document.dao.memory.InMemoryDocumentDao;
+import com.mriss.dsh.restapi.DshRestApplication;
 import java.util.Map;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.NestedExceptionUtils;
-
-import com.mriss.dsh.data.document.dao.DocumentDao;
-import com.mriss.dsh.data.document.dao.memory.InMemoryDocumentDao;
-import com.mriss.dsh.restapi.DshRestApplication;
 
 /**
  * Which {@link DocumentDao} the application runs with, by {@code dsh.persistence} (ADR-003,
@@ -26,60 +24,61 @@ import com.mriss.dsh.restapi.DshRestApplication;
  */
 public class PersistenceSelectionIT {
 
-	private ConfigurableApplicationContext context;
+    private ConfigurableApplicationContext context;
 
-	@AfterEach
-	public void tearDown() {
-		if (context != null) {
-			context.close();
-		}
-	}
+    /** Closes the context the test started, if it started one. */
+    @AfterEach
+    public void tearDown() {
+        if (context != null) {
+            context.close();
+        }
+    }
 
-	@Test
-	public void startup_whenPersistenceKeyAbsent_shouldUseTheInMemoryStore() {
-		context = start();
+    @Test
+    public void startup_whenPersistenceKeyAbsent_shouldUseTheInMemoryStore() {
+        context = start();
 
-		assertThat(context.getEnvironment().containsProperty("dsh.persistence"))
-				.as("dsh.persistence must be absent, or this case does not exercise matchIfMissing")
-				.isFalse();
-		assertOnlyStoreIsInMemory();
-	}
+        assertThat(context.getEnvironment().containsProperty("dsh.persistence"))
+                .as("dsh.persistence must be absent, or this case does not exercise matchIfMissing")
+                .isFalse();
+        assertOnlyStoreIsInMemory();
+    }
 
-	@Test
-	public void startup_whenPersistenceIsMemory_shouldUseTheInMemoryStore() {
-		context = start("--dsh.persistence=memory");
+    @Test
+    public void startup_whenPersistenceIsMemory_shouldUseTheInMemoryStore() {
+        context = start("--dsh.persistence=memory");
 
-		assertOnlyStoreIsInMemory();
-	}
+        assertOnlyStoreIsInMemory();
+    }
 
-	@Test
-	public void startup_whenPersistenceMatchesNoStore_shouldFail() {
-		Throwable thrown = catchThrowable(() -> context = start("--dsh.persistence=mongodb"));
+    @Test
+    public void startup_whenPersistenceMatchesNoStore_shouldFail() {
+        Throwable thrown = catchThrowable(() -> context = start("--dsh.persistence=mongodb"));
 
-		assertThat(thrown).as("the startup must fail").isNotNull();
-		Throwable cause = NestedExceptionUtils.getMostSpecificCause(thrown);
-		assertThat(cause).isInstanceOf(NoSuchBeanDefinitionException.class);
-		assertThat(((NoSuchBeanDefinitionException) cause).getBeanType()).isEqualTo(DocumentDao.class);
-	}
+        assertThat(thrown).as("the startup must fail").isNotNull();
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(thrown);
+        assertThat(cause).isInstanceOf(NoSuchBeanDefinitionException.class);
+        assertThat(((NoSuchBeanDefinitionException) cause).getBeanType()).isEqualTo(DocumentDao.class);
+    }
 
-	@Test
-	public void startup_shouldRunWithTheTestProfileOnly() {
-		context = start();
+    @Test
+    public void startup_shouldRunWithTheTestProfileOnly() {
+        context = start();
 
-		assertThat(context.getEnvironment().getActiveProfiles()).containsExactly("test");
-	}
+        assertThat(context.getEnvironment().getActiveProfiles()).containsExactly("test");
+    }
 
-	private void assertOnlyStoreIsInMemory() {
-		Map<String, DocumentDao> stores = context.getBeansOfType(DocumentDao.class);
-		assertThat(stores).hasSize(1);
-		assertThat(stores.values().iterator().next()).isInstanceOf(InMemoryDocumentDao.class);
-	}
+    private void assertOnlyStoreIsInMemory() {
+        Map<String, DocumentDao> stores = context.getBeansOfType(DocumentDao.class);
+        assertThat(stores).hasSize(1);
+        assertThat(stores.values().iterator().next()).isInstanceOf(InMemoryDocumentDao.class);
+    }
 
-	private static ConfigurableApplicationContext start(String... arguments) {
-		String[] all = new String[arguments.length + 2];
-		all[0] = "--server.port=0";
-		all[1] = "--spring.profiles.active=test";
-		System.arraycopy(arguments, 0, all, 2, arguments.length);
-		return new SpringApplicationBuilder(DshRestApplication.class).run(all);
-	}
+    private static ConfigurableApplicationContext start(String... arguments) {
+        String[] all = new String[arguments.length + 2];
+        all[0] = "--server.port=0";
+        all[1] = "--spring.profiles.active=test";
+        System.arraycopy(arguments, 0, all, 2, arguments.length);
+        return new SpringApplicationBuilder(DshRestApplication.class).run(all);
+    }
 }

@@ -11,21 +11,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.io.InputStream;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockMultipartFile;
-
 import com.mriss.dsh.data.models.Document;
 import com.mriss.dsh.restapi.dto.DocumentStatusDto;
 import com.mriss.dsh.restapi.dto.TokenDto;
 import com.mriss.dsh.restapi.service.DocumentHandlingService;
 import com.mriss.dsh.restapi.service.DocumentSubmissionException;
 import com.mriss.dsh.restapi.service.DocumentSubmissionService;
+import java.io.InputStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 
 /**
  * Unit tests for {@link DocumentResource}, with its services mocked and no

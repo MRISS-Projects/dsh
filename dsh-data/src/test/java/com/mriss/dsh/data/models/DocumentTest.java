@@ -1,5 +1,6 @@
 package com.mriss.dsh.data.models;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -12,9 +13,9 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.util.Iterator;
 import java.util.TreeSet;
-
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ import org.slf4j.LoggerFactory;
  */
 public class DocumentTest {
 
-    final static Logger logger = LoggerFactory.getLogger(DocumentTest.class);
+    static final Logger logger = LoggerFactory.getLogger(DocumentTest.class);
 
     private static final String TITLE = "Russia-Trump: FBI chief Wray defends agency";
 
@@ -41,6 +42,7 @@ public class DocumentTest {
 
     private Document anotherDocument;
 
+    /** Rebuilds every fixture, so no test sees another's mutations. */
     @BeforeEach
     public void setUp() throws Exception {
         docAllArgsConstructor = documentWithAllArgs();
@@ -88,7 +90,8 @@ public class DocumentTest {
         assertNotNull(docTitleContentsConstructor.hashCode());
         assertNotNull(docAllArgsConstructor.hashCode());
 
-        logger.info("docTitleContentsFromStreamConstructor.hashCode(): " + docTitleContentsFromStreamConstructor.hashCode());
+        logger.info("docTitleContentsFromStreamConstructor.hashCode(): "
+                + docTitleContentsFromStreamConstructor.hashCode());
         logger.info("docTitleContentsConstructor.hashCode(): " + docTitleContentsConstructor.hashCode());
         logger.info("docAllArgsConstructor.hashCode(): " + docAllArgsConstructor.hashCode());
 
@@ -119,7 +122,8 @@ public class DocumentTest {
         assertNotNull(docTitleContentsConstructor.getToken());
         assertNotNull(docAllArgsConstructor.getToken());
 
-        logger.info("docTitleContentsFromStreamConstructor.getToken(): " + docTitleContentsFromStreamConstructor.getToken());
+        logger.info("docTitleContentsFromStreamConstructor.getToken(): "
+                + docTitleContentsFromStreamConstructor.getToken());
         logger.info("docTitleContentsConstructor.getToken(): " + docTitleContentsConstructor.getToken());
         logger.info("docAllArgsConstructor.getToken(): " + docAllArgsConstructor.getToken());
     }
@@ -164,8 +168,10 @@ public class DocumentTest {
         docAllArgsConstructor.addSentence(s2);
         docAllArgsConstructor.addSentence(s3);
         docAllArgsConstructor.addSentence(s4);
-        assertEquals(2.0, docAllArgsConstructor.getRelevantSentences().first().getScore(), 0.0, "addSentence score validation");
-        for (Iterator<Sentence> iterator = docAllArgsConstructor.getRelevantSentences().iterator(); iterator.hasNext();) {
+        assertEquals(2.0, docAllArgsConstructor.getRelevantSentences().first().getScore(), 0.0,
+                "addSentence score validation");
+        for (Iterator<Sentence> iterator = docAllArgsConstructor.getRelevantSentences().iterator();
+                iterator.hasNext();) {
             Sentence type = iterator.next();
             logger.info("docAllArgsConstructor.getRelevantSentences(): " + type);
         }
@@ -174,9 +180,10 @@ public class DocumentTest {
     @Test
     public void testGetOriginalFileContents() throws IOException {
         assertNotNull(docAllArgsConstructor);
-        FileUtils.writeByteArrayToFile(new File("target/test-file.pdf"), docAllArgsConstructor.getOriginalFileContents());
-        assertTrue(new File("target/test-file.pdf").exists());
-        assertEquals(new File("target/test-classes/pdf/bbc-news-1.pdf").length(), new File("target/test-file.pdf").length());
+        File written = new File("target/test-file.pdf");
+        FileUtils.writeByteArrayToFile(written, docAllArgsConstructor.getOriginalFileContents());
+        assertTrue(written.exists());
+        assertEquals(new File(BBC_PDF).length(), written.length());
     }
 
     @Test
@@ -284,6 +291,31 @@ public class DocumentTest {
         Document d = new Document("No contents");
         // Should not throw; prime * 1 + 0 = 31
         assertEquals(31, d.hashCode());
+    }
+
+    /** The token prefix is the calendar date: 2024-12-30 falls in week 1 of week-based year 2025. */
+    @Test
+    public void tokenDatePrefix_usesTheCalendarYear() {
+        assertEquals("20241230", Document.tokenDatePrefix(LocalDate.of(2024, 12, 30)));
+    }
+
+    /** Neither the array given nor the array returned can change the document's contents. */
+    @Test
+    public void originalFileContents_isNotSharedWithTheCaller() throws Exception {
+        byte[] contents = {1, 2, 3};
+        Document document = new Document(contents, "title");
+        contents[0] = 9;
+        document.getOriginalFileContents()[1] = 9;
+        assertArrayEquals(new byte[] {1, 2, 3}, document.getOriginalFileContents());
+    }
+
+    /** The full-args constructor copies the contents too. */
+    @Test
+    public void originalFileContents_isNotSharedWithTheCaller_fullArgsConstructor() throws Exception {
+        byte[] contents = {1, 2, 3};
+        Document document = new Document("id", "title", "token", null, null, contents, DocumentStatus.CREATED, "m");
+        contents[0] = 9;
+        assertArrayEquals(new byte[] {1, 2, 3}, document.getOriginalFileContents());
     }
 
     /** A document built from a title alone has no contents, so no file hash. */

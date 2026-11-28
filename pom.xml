@@ -5,12 +5,12 @@
 
     <!-- The section order in all POMs follow the suggestion in this link: http://maven.apache.org/pom.html#Quick_Overview -->
 
-    <!-- parent-poms 3.11.2, the hotfix release that carries #119's and #120's upstream changes
-         (parent-poms#112, #114): Mockito's extension at Mockito's version, and Spring Boot 4.1.1. -->
+    <!-- parent-poms 3.11.3, the hotfix release that carries #132's upstream change (parent-poms#116):
+         the shared Checkstyle ruleset, and Checkstyle and SpotBugs enforced at verify. -->
     <parent>
         <groupId>com.mriss.mriss-parent</groupId>
         <artifactId>products</artifactId>
-        <version>3.11.2</version>
+        <version>3.11.3</version>
     </parent>
 
     <!-- THE BASICS -->
