@@ -64,14 +64,20 @@ written. Logs in `.logs/` (not committed).
 | dsh-rest-api | `DocumentSubmissionException` | `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` | 2 |
 | dsh-rest-api | `DocumentEnqueueResponseMessageHandler`, `DocumentSubmissionServiceImpl` | `EI_EXPOSE_REP2` | 2 |
 
-Three of them are real defects, not style:
+Two of them are real defects, not style:
 
 - `Document` builds its token prefix with `new SimpleDateFormat("YYYYMMdd")`. `YYYY` is the
   week-based year, so a document submitted on 2024-12-30 gets the prefix `20251230`.
 - `KeywordSorter.getInstance()` and `SentenceSorter.getInstance()` initialise a static field lazily
   without synchronisation.
-- `DocumentSubmissionServiceImpl` writes `storeDocument` and `document` on the request thread and
-  reads them in an `@Async` method on an executor thread, with no happens-before edge.
+
+A third looked like one and is not. `DocumentSubmissionServiceImpl` writes `storeDocument` and
+`document` on the request thread and reads them in an `@Async` method on an executor thread. This
+spec first said there was no happens-before edge between the two. **Corrected after step 5's
+review:** there is one. `@Async` hands the call to an executor, and submitting a task to an
+`Executor` happens-before the task runs, so the executor thread sees both writes. SpotBugs cannot
+see that edge through Spring's proxy. Making the fields `volatile` (§3.5) clears the finding and is
+redundant but harmless.
 
 **Checkstyle**, Google's ruleset (`google_checks.xml` of Checkstyle 9.3):
 
@@ -113,14 +119,19 @@ The Sun ruleset was also run, 665 findings over main sources, dominated by `Fina
 | `configLocation` as a raw GitHub URL into parent-poms | Network at build time; not tied to the release; works against `parent-poms#92`, the offline repository | Rejected |
 | Sun's ruleset instead of Google's | 665 findings, mostly rules that fight Spring idioms; contradicts `java-conventions.md` | Rejected |
 
-**The version reference was probed** (2026-11-20, a throwaway three-module reactor). The ruleset
-jar is a reactor module that inherits the root's version, and `products` names it with a **literal**
-version. parent-poms' release (`deploy.yml`) runs `versions:set -N` at the root, then
-`versions:update-parent` and a `sed` on each child's `<parent>`, then `versions:set -N` again to the
-next `SNAPSHOT`. The probe shows the first `versions:set -N` rewrites the literal reference to the
-release version, so the deployed `products` names the released jar, and the final one moves it to
-the next `SNAPSHOT`. **No change to `deploy.yml` is needed.** A property or `${project.version}`
-would not work: either is interpolated in the consumer, where it is DSH's own version.
+**The version reference.** The ruleset jar is a reactor module that inherits the root's version,
+and `products` names it with a **literal** version: `${project.version}` would be interpolated in
+the consumer, as DSH's own version, and a property declared in `products` is one a consumer could
+override.
+
+**Corrected after step 5's review.** This section first said, from a probe on 2026-11-20 in a
+throwaway three-module reactor, that the release's root `versions:set -N` rewrites the literal, so
+`deploy.yml` needed no change. In parent-poms it does not: the root's `versions-maven-plugin`
+configuration sets `processDependencies` to `false`, and the probe's reactor had no such
+configuration. The release would have frozen a `products-3.11.3` naming a `build-tools` SNAPSHOT
+that is never deployed. parent-poms#116 now rewrites the literal in `deploy.yml` with a tested
+script, `.github/scripts/set-build-tools-version.sh`; a dry run of the release's version steps
+confirmed both the defect and the fix (§7.6).
 
 ### 3.3 Upstream: parent-poms
 
@@ -218,7 +229,7 @@ each entry preceded by an XML comment stating its reason. The expected dispositi
 | `CO_COMPARETO_INCORRECT_FLOATING` ×2 | **Fix.** `Double.compare(o2.getScore(), o1.getScore())`, descending as today. Differs from today only for `NaN` and `-0.0`; the existing sorter tests are the evidence |
 | `CT_CONSTRUCTOR_THROW` ×5, `Document` | **Fix.** `Document` becomes `final`; nothing extends or mocks it (checked) |
 | `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `Document` | **Fix.** Defensive copies of the `byte[]` contents in and out |
-| `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | **Fix.** `storeDocument` and `document` become `volatile` |
+| `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | **Fix.** `storeDocument` and `document` become `volatile`. Redundant, since the executor hand-off already publishes both writes (§2.2), but it clears the finding |
 | `NN_NAKED_NOTIFY` ×2 | **Fix.** Delete both `synchronized (this) { this.notifyAll(); }` blocks. No thread waits on either monitor: the only `wait` calls are in `DocumentResourceIT`, on the test's own instance, as timed sleeps |
 | `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `DocumentSubmissionException` | **Suppress.** The exception carries the document to the handler by design |
 | `EI_EXPOSE_REP2`, `DocumentEnqueueResponseMessageHandler`, `DocumentSubmissionServiceImpl` | **Suppress.** Each stores a collaborator it is given to update, by design |
@@ -260,7 +271,7 @@ The order, each step needing the owner's go where it is the owner's:
 5. parent-poms `deploy.yml` is dispatched with `release_type: releases`, on the owner's go and only
    when no review touching parent-poms is running. It tags `mriss-parent-3.11.3` and moves `master`
    back to `3.12.0-SNAPSHOT`. The released `products-3.11.3.pom` is checked to name
-   `build-tools` `3.11.3`, and `master`'s to name `3.12.0-SNAPSHOT`: §3.2's probe, confirmed on the
+   `build-tools` `3.11.3`, and `master`'s to name `3.12.0-SNAPSHOT`: §3.2's dry run, confirmed on the
    real release.
 6. DSH re-pins to `3.11.3`; gate 1 runs again against the released parent.
 7. Step 6 pushes; the pull request's CI builds against the release from its first run.
@@ -672,7 +683,7 @@ class names, cleared upstream (7.6). SpotBugs at effort Max, threshold Medium: t
 | `FS_BAD_DATE_FORMAT_FLAG_COMBO` | Fixed, test first: red `expected: <20241230> but was: <20251230>` | `5a5341ea0` |
 | `SING_SINGLETON_GETTER_NOT_SYNCHRONIZED` ×2, `CO_COMPARETO_INCORRECT_FLOATING` ×2 | Fixed; sorter tests unchanged | `560aca4b6` |
 | `CT_CONSTRUCTOR_THROW` ×5, `EI_EXPOSE_REP`/`EI_EXPOSE_REP2` on `Document` | Fixed, test first: two tests, one per constructor storing contents, red `expected: <1> but was: <9>` | `9b2e1a654` |
-| `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `NN_NAKED_NOTIFY` ×2 | Fixed; the only `wait` calls confirmed to be `DocumentResourceIT`'s own | `d6c227176` |
+| `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `NN_NAKED_NOTIFY` ×2 | Fixed; the only `wait` calls confirmed to be `DocumentResourceIT`'s own. The first was never a visibility defect (§2.2): `volatile` is redundant there and clears the finding | `d6c227176` |
 | `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` on `DocumentSubmissionException` | Suppressed, as planned | `c5ae0af92` |
 | `EI_EXPOSE_REP2` on `DocumentEnqueueResponseMessageHandler.setDocument` | Suppressed, as planned | `c5ae0af92` |
 | `EI_EXPOSE_REP2` on `DocumentSubmissionServiceImpl.setMessageHandler` | **Changed: deleted, not suppressed.** The setter has no caller in main or test sources, and the field is injected by `@Autowired` on the field | `c5ae0af92` |
@@ -733,6 +744,26 @@ parent-poms#116's branch carries two changes found by this build, each recorded 
 One deliberate reading of §3.3: the checker's severity is a fixed `error`, not Google's
 `${org.checkstyle.google.severity}` with a new default, so that no `-D` property can lower it.
 
-### 7.7 The release and the re-pin (Task 10)
+### 7.7 Step 5's review
 
-Pending: after step 5's review and the owner's go.
+One reviewer over both diffs, DSH `e19a04241..709e1c0c2` and parent-poms `80bf92de..267c8af4`,
+2026-11-27. Verdict "with fixes": one critical finding, five minor, nothing important. The owner
+approved fixing all six. Each was verified against the code before it was acted on.
+
+| Finding | Verified | Fix |
+|---|---|---|
+| **Critical.** The release's root `versions:set` does not rewrite `products`' literal `build-tools` version: the root sets `processDependencies` to `false` | Yes: the root `pom.xml`'s `versions-maven-plugin` configuration, the 3.11.2 release commit `80bf92de`, and a dry run in a scratch clone, where `products` still named `3.11.3-SNAPSHOT` after `versions:set` | parent-poms `88a1ae9e`: `set-build-tools-version.sh`, test first (six cases red, then green), called by `deploy.yml` before anything is deployed and after the last `versions:set`; its suite runs in `build.yml`. The dry run with it gave `3.11.3`, then `3.12.0-SNAPSHOT`. Comments and spec corrected in `dbf81afc`; §3.2 here |
+| `volatile`'s rationale wrong: the executor hand-off already gives a happens-before edge | Yes | §2.2 and §3.5 corrected. The code stays: redundant, harmless, and it clears the finding |
+| `java-conventions.md` allowed in-code suppressions by omission, and listed the ruleset's changes incompletely | Yes: Google's file keeps `SuppressWarningsFilter` and the `CHECKSTYLE.*` comment filters; none is used in DSH | The doc forbids them, since none carries a reason, and lists every change, the `IT` abbreviation and the fixed severity included |
+| The first suppression's reason described a caller that does not exist | Yes: nothing in production reads `getDocument()` | Reworded as the exception's contract, saying no production code reads it yet |
+| framework's and products' site menus did not list Build Tools | Yes; infrastructure's menus list its own children, not the top-level modules, so they need no change | parent-poms `dbf81afc` |
+| `build-tools`' site never generated | Yes | `mvn -B -N -f build-tools/pom.xml site` exited 0, and the snapshot staging step's own `site-deploy` command staged `snapshots/build-tools/index.html` |
+
+The reviewer's "declined to judge" list was all pre-existing behaviour or out of scope (§3.8): the
+two threads mutating one `Document`, equal-score entries dropped by the sorted sets, the null token
+on `NoSuchAlgorithmException`, the typos in status messages, `wait()` as sleeps in an IT, build
+times, and tabs in `dsh-rest-api/pom.xml`.
+
+### 7.8 The release and the re-pin (Task 10)
+
+Pending: the owner's go.

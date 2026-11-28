@@ -83,12 +83,18 @@
 - Line endings are LF, in every text file (`.gitattributes`)
 - Checkstyle and SpotBugs enforce this at `verify`, and either fails the build on any finding. Their
   configuration is inherited from `MRISS-Projects/parent-poms`: the ruleset is `mriss/checkstyle.xml`
-  in its `build-tools` module, Google's `google_checks.xml` with the changes above, and the plugin
-  setup is in its `products/pom.xml`. Grepping this repository will not find either.
+  in its `build-tools` module, and the plugin setup is in its `products/pom.xml`. Grepping this
+  repository will not find either. The ruleset is Google's `google_checks.xml` with four-space
+  indentation, line length 120, every finding an error (a fixed severity no property can lower),
+  LF line endings required, and `IT` allowed as an abbreviation, for the `*IT` suffix that
+  integration tests need.
 - A finding is fixed. When a fix would be wrong, it is suppressed in the module's
   `checkstyle-suppressions.xml` or `spotbugs-exclude.xml`, each entry preceded by an XML comment
-  giving its reason, never by weakening the shared ruleset. `-Dcheckstyle.skip` and `-Dspotbugs.skip`
-  exist, but no quality gate may be run with them.
+  giving its reason, never by weakening the shared ruleset. Those two files are the only places a
+  suppression may live: Google's ruleset also honours `@SuppressWarnings("checkstyle:...")` and
+  `CHECKSTYLE.SUPPRESS`, `CHECKSTYLE.OFF` and `CHECKSTYLE.ON` comments in the code, and none of
+  them may be used here, because none of them carries a reason. `-Dcheckstyle.skip` and
+  `-Dspotbugs.skip` exist, but no quality gate may be run with them.
 - The conversion from tabs is listed in `.git-blame-ignore-revs`. GitHub's blame view reads it; for
   a local `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once
 - Use `final` for local variables and parameters where possible

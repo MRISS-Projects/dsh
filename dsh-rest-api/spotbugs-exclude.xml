@@ -9,15 +9,16 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
 
-    <!-- The exception carries the very document whose submission failed, so that whoever catches it
-         sees that instance and its status. Document is a mutable entity with no copy operation;
-         copying it here would hand the catcher a different object. -->
+    <!-- The exception's contract is to carry the very document whose submission failed, the
+         instance with its status at the point of failure. Document is a mutable entity with no copy
+         operation, so a copy would be a different object, not a snapshot of that one. No production
+         code reads it yet: DocumentResource catches Exception, logs it and answers with its message. -->
     <Match>
         <Class name="com.mriss.dsh.restapi.service.DocumentSubmissionException"/>
         <Method name="&lt;init&gt;"/>
         <Bug pattern="EI_EXPOSE_REP2"/>
     </Match>
-    <!-- And hands the catcher that same instance back, for the same reason. -->
+    <!-- And getDocument returns that same instance, under the same contract. -->
     <Match>
         <Class name="com.mriss.dsh.restapi.service.DocumentSubmissionException"/>
         <Method name="getDocument"/>
