@@ -42,7 +42,7 @@ public class KeywordSorterTest {
 
     /** NaN orders before every finite score, as Double.compare ranks it above them. */
     @Test
-    public void compare_nanScore_ordersBeforeAFiniteScore() {
+    public void compare_nanScore_ordersBeforeFiniteScore() {
         Keyword nan = new Keyword("a", Double.NaN);
         Keyword finite = new Keyword("b", 1.0);
         assertTrue(KeywordSorter.getInstance().compare(nan, finite) < 0);
@@ -71,7 +71,7 @@ public class KeywordSorterTest {
      * NaN equal to every score would drop it as a duplicate of whichever entry came first.
      */
     @Test
-    public void sortedSet_keepsANanScoredKeyword() {
+    public void sortedSet_keepsNanScoredKeyword() {
         TreeSet<Keyword> keywords = new TreeSet<>(KeywordSorter.getInstance());
         keywords.add(new Keyword("a", 2.0));
         keywords.add(new Keyword("b", Double.NaN));

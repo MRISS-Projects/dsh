@@ -42,7 +42,7 @@ public class SentenceSorterTest {
 
     /** NaN orders before every finite score, as Double.compare ranks it above them. */
     @Test
-    public void compare_nanScore_ordersBeforeAFiniteScore() {
+    public void compare_nanScore_ordersBeforeFiniteScore() {
         Sentence nan = new Sentence("a", Double.NaN, 1);
         Sentence finite = new Sentence("b", 1.0, 2);
         assertTrue(SentenceSorter.getInstance().compare(nan, finite) < 0);
@@ -71,7 +71,7 @@ public class SentenceSorterTest {
      * calls NaN equal to every score would drop it as a duplicate of whichever entry came first.
      */
     @Test
-    public void sortedSet_keepsANanScoredSentence() {
+    public void sortedSet_keepsNanScoredSentence() {
         TreeSet<Sentence> sentences = new TreeSet<>(SentenceSorter.getInstance());
         sentences.add(new Sentence("a", 2.0, 1));
         sentences.add(new Sentence("b", Double.NaN, 2));
