@@ -1160,7 +1160,8 @@ inside the wave, because Wave 3's stories cite the papers. Task 11 lands before 
 which adds to the OpenAPI document. Task 12 lands before Wave 2 task 1, whose flow is the first
 thing that can leave a document in `NOT_INDEXED_ERROR`. **Tasks 11 and 12 landed on 2026-10-16**,
 ahead of both: `#162` — **closed** — PR #164, and `#171` — **closed** — PR #172. **Task 7 landed
-the same day**, ahead of `#148`: `#173` — **closed** — PR #174. Task 13 lands before `#148`, so
+the same day**, ahead of `#148`: `#173` — **closed** — PR #174. **`#132` landed on 2026-11-28**,
+ahead of tasks 9 and 10 and of `#148`: `#132` — **closed** — PR #197. Task 13 lands before `#148`, so
 that the 0.4.0 release candidate ships no document that promises content it does not have.
 
 Every open parent-poms issue has a milestone since 2026-10-02 (§3). Since the re-plan of
@@ -1212,12 +1213,13 @@ Every open parent-poms issue has a milestone since 2026-10-02 (§3). Since the r
 
   `#127` ran as step 3 of the upstream block above, not in the order of this list. It was also
   the live proof of three parent-poms fixes, ahead of the 3.10.0 release.
-- `#132` — Enforce SpotBugs and Checkstyle in the build and publish their reports.
+- `#132` — **closed** — PR #197. Enforce SpotBugs and Checkstyle in the build and publish their reports.
 
   Not an ADR-001 phase task. It came from triaging Wave 0's `#43` on 2026-09-27. `#43` asked for
   site reports that parent-poms `3.9.0` already ships, so it closed as met instead of being
   repurposed. The analysers it did not cover became this new issue. Their configuration belongs
-  in parent-poms, which is why it waits for 0.3.0.
+  in parent-poms, which is why it waited for 0.3.0. It shipped with `parent-poms#116`, released in
+  parent-poms 3.11.3, and DSH pins that release.
 - `#137` — **closed** — PR #187. Run the Postman collections against a lifecycle-managed server.
 - `#140` — **closed** — PR #176. Give dsh-rest-api's tests a `test` profile file, so that it stops
   replacing the main `application.properties`.
