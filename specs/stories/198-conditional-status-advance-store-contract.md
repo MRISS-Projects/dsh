@@ -251,8 +251,8 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 
 ### T1 — Baseline
 
-- [ ] **Step 1:** On the task branch, run gates 1 and 2 as §6.1 says. Expected: exit 0.
-- [ ] **Step 2:** Record `dsh-data`'s LINE and BRANCH ratios from `jacoco:report` in §10.
+- [x] **Step 1:** On the task branch, run gates 1 and 2 as §6.1 says. Expected: exit 0.
+- [x] **Step 2:** Record `dsh-data`'s LINE and BRANCH ratios from `jacoco:report` in §10.
 
 ### T2 — Copies in `Document` (part of AC004)
 
@@ -260,7 +260,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 
 **Produces:** `Document copy()`, `Document copyAtStatus(DocumentStatus status)`.
 
-- [ ] **Step 1: Write the failing tests** in `DocumentTest`:
+- [x] **Step 1: Write the failing tests** in `DocumentTest`:
   - `copy_shouldHaveEveryFieldOfTheOriginal`: a document with an id, two keywords, two sentences,
     status `INDEXING`; `assertThat(copy).usingRecursiveComparison().isEqualTo(original)` and
     `isNotSameAs(original)`.
@@ -275,11 +275,11 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
     status and message are the target's, and the rest compares equal ignoring the fields
     `documentStatus` and `documentStatusMessage`; the original is still `CREATED`.
   - `copyAtStatus_whenNull_shouldThrowNullPointerException`.
-- [ ] **Step 2:** `mvn -B -pl dsh-data test -Dtest=DocumentTest`, logged. Expected: compilation
+- [x] **Step 2:** `mvn -B -pl dsh-data test -Dtest=DocumentTest`, logged. Expected: compilation
   fails on `copy`.
-- [ ] **Step 3:** Implement §3.3.
-- [ ] **Step 4:** Same command. Expected: all `DocumentTest` cases pass.
-- [ ] **Step 5:** Commit: `feat(#198): give Document a deep copy, and a copy at a given status`.
+- [x] **Step 3:** Implement §3.3.
+- [x] **Step 4:** Same command. Expected: all `DocumentTest` cases pass.
+- [x] **Step 5:** Commit: `feat(#198): give Document a deep copy, and a copy at a given status`.
 
 ### T3 — The contract test, copies in the store, and the test jar (AC004, AC006)
 
@@ -290,11 +290,11 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 **Produces:** `DocumentDaoContractTest` with `protected abstract DocumentDao newStore()` and
 `protected static void assertSameFields(Document actual, Document expected)`; the test jar.
 
-- [ ] **Step 1: Move the cases.** Create `DocumentDaoContractTest` per §3.6, move every case of
+- [x] **Step 1: Move the cases.** Create `DocumentDaoContractTest` per §3.6, move every case of
   `InMemoryDocumentDaoTest` into it with `isSameAs` replaced by `assertSameFields`, and reduce
   `InMemoryDocumentDaoTest` to the subclass. Run `mvn -B -pl dsh-data test`, logged. Expected:
   pass. The moved cases do not yet tell a copy from the stored object.
-- [ ] **Step 2: Write the failing copy cases** in the contract test:
+- [x] **Step 2: Write the failing copy cases** in the contract test:
   - `findDocumentById_shouldReturnCopyNotTheStoredDocument`, and the same for
     `findDocumentByToken` and `findDocumentByHash`: the result `isNotSameAs` the stored argument;
     after `result.transitionStatus(NEUTRAL)` and `result.addKeyword(...)`, a second find still has
@@ -304,13 +304,13 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
     `document.transitionStatus(NEUTRAL)`; the find has `CREATED`.
   - `storeDocument_whenNoId_shouldGiveTheArgumentItsIdAndChangeNothingElse`: the argument's id is
     the returned id, and its other fields compare equal, ignoring `id`, to a copy taken before the store.
-- [ ] **Step 3:** `mvn -B -pl dsh-data test -Dtest=InMemoryDocumentDaoTest`, logged. Expected:
+- [x] **Step 3:** `mvn -B -pl dsh-data test -Dtest=InMemoryDocumentDaoTest`, logged. Expected:
   the copy cases fail, on `isNotSameAs`.
-- [ ] **Step 4:** Implement §3.4's copies in `storeDocument` and the finders.
-- [ ] **Step 5:** Same command. Expected: pass.
-- [ ] **Step 6:** Add §3.7's execution. `mvn -B -pl dsh-data -DskipTests package`, logged, then
+- [x] **Step 4:** Implement §3.4's copies in `storeDocument` and the finders.
+- [x] **Step 5:** Same command. Expected: pass.
+- [x] **Step 6:** Add §3.7's execution. `mvn -B -pl dsh-data -DskipTests package`, logged, then
   §6.2's `jar tf`. Expected: only the contract package.
-- [ ] **Step 7:** Commit: `feat(#198): hold the store to one contract test, and keep copies`.
+- [x] **Step 7:** Commit: `feat(#198): hold the store to one contract test, and keep copies`.
 
 ### T4 — The advance and the contract (AC001, AC002, AC003, AC005)
 
@@ -320,7 +320,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 **Consumes:** T2's `copyAtStatus`, T3's `newStore()` and `assertSameFields`.
 **Produces:** `StatusAdvance` and `DocumentDao.advanceStatus`, as §3.2.
 
-- [ ] **Step 1: Write the failing cases** in the contract test:
+- [x] **Step 1: Write the failing cases** in the contract test:
   - `advanceStatus_whenStoredStatusIsExpected_shouldAdvance`: `CREATED` → `QUEUED_FOR_INDEXING`
     gives `advanced(QUEUED_FOR_INDEXING)`; the find has that status and
     `QUEUED_FOR_INDEXING.getStatusMessage()`.
@@ -340,29 +340,29 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
   - `storeDocument_whenCopyFromBeforeAnAdvanceIsStoredAgain_shouldReplaceTheWholeDocument`:
     find, advance, store the earlier copy; the find has `CREATED`. Its Javadoc says it pins
     §3.5's exception, and that Wave 2 task 1 removes the exception and this test.
-- [ ] **Step 2:** `mvn -B -pl dsh-data test -Dtest=InMemoryDocumentDaoTest`, logged. Expected:
+- [x] **Step 2:** `mvn -B -pl dsh-data test -Dtest=InMemoryDocumentDaoTest`, logged. Expected:
   compilation fails on `advanceStatus`.
-- [ ] **Step 3:** Add `StatusAdvance`, `advanceStatus` on the interface with §3.5's contract, and
+- [x] **Step 3:** Add `StatusAdvance`, `advanceStatus` on the interface with §3.5's contract, and
   §3.4's implementation.
-- [ ] **Step 4:** Same command. Expected: pass.
-- [ ] **Step 5:** Add §3.8's bullet to the PRD.
-- [ ] **Step 6:** Commit: `feat(#198): advance a status only from the one the caller expects`.
+- [x] **Step 4:** Same command. Expected: pass.
+- [x] **Step 5:** Add §3.8's bullet to the PRD.
+- [x] **Step 6:** Commit: `feat(#198): advance a status only from the one the caller expects`.
 
 ### T5 — Proofs and gates (AC002, AC007, AC008)
 
-- [ ] **Step 1: The two-caller case bites.** In the working tree only, change
+- [x] **Step 1: The two-caller case bites.** In the working tree only, change
   `advanceStatus` to read the entry with `get`, compare, then `put` the copy. Run
   `mvn -B -pl dsh-data test -Dtest=InMemoryDocumentDaoTest#advanceStatus_whenManyCallersAttemptOneAdvanceAtOnce_shouldApplyExactlyOne`
   5 times, logged. Expected: at least one run fails with more than one `ADVANCED` in a round. If
   none does, raise the rounds in §3.6 and this spec until it does, and record the value. Then
   `git checkout -- dsh-data/src/main` and confirm `git status` shows no change there.
-- [ ] **Step 2: Not flaky.** The same test on the real store, 10 runs in a row. Expected: 10 pass.
-- [ ] **Step 3:** Gates 1 and 2, §6.1. Expected: exit 0; record `dsh-data`'s ratios.
-- [ ] **Step 4:** Start Docker, then gate 3, §6.1. Expected: exit 0, `DocumentResourceHttpIT`
+- [x] **Step 2: Not flaky.** The same test on the real store, 10 runs in a row. Expected: 10 pass.
+- [x] **Step 3:** Gates 1 and 2, §6.1. Expected: exit 0; record `dsh-data`'s ratios.
+- [x] **Step 4:** Start Docker, then gate 3, §6.1. Expected: exit 0, `DocumentResourceHttpIT`
   passes (AC007).
-- [ ] **Step 5:** `git diff --stat DEVELOP -- dsh-rest-api`. Expected: empty (AC007).
-- [ ] **Step 6:** Markdown lint. Expected: clean.
-- [ ] **Step 7:** Fill §10, commit: `docs(#198): record the verification results`.
+- [x] **Step 5:** `git diff --stat DEVELOP -- dsh-rest-api`. Expected: empty (AC007).
+- [x] **Step 6:** Markdown lint. Expected: clean.
+- [x] **Step 7:** Fill §10, commit: `docs(#198): record the verification results`.
 
 ## 9. Acceptance criteria
 
@@ -383,3 +383,29 @@ Filled in by T1 and T5.
 
 | Task | Check | Result |
 |---|---|---|
+| T1 | Gates 1 and 2 on the task branch at `159556468`, `mvn -B clean install` | exit 0 |
+| T1 | `dsh-data` coverage before | LINE 0.9883 (253/256), BRANCH 1.0000 (90/90) |
+| T3 | `jar tf dsh-data/target/dsh-data-0.4.0-SNAPSHOT-tests.jar` | `META-INF/` entries, the directory entries down to `contract/`, and `DocumentDaoContractTest.class`. Nothing else: no fixture, no other test class |
+| T5 | The many-callers case against a two-step store (`get`, compare, `put`), 5 runs | 5 of 5 fail, each in round 0, with three `ADVANCED` in one round. 200 rounds is enough. `git status` shows `dsh-data/src/main` unchanged afterwards |
+| T5 | The many-callers case on the real store, 10 runs in a row | 10 of 10 pass |
+| T5 | Gates 1 and 2, `mvn -B clean install` | exit 0. `dsh-data` 104 tests, `dsh-rest-api` 43 |
+| T5 | `dsh-data` coverage after | LINE 0.9896 (286/289), BRANCH 1.0000 (104/104) |
+| T5 | Gate 3, `mvn -B clean verify -DintegrationTests -pl dsh-data -amd` | exit 0. 25 integration tests pass, `DocumentResourceHttpIT` 10 of them. A first run had passed all 25 and then failed in `docker-maven-plugin:stop`: Docker's pipe answered "all pipe instances are busy". The RabbitMQ container it left was removed, and the run was repeated |
+| T5 | `git diff --stat DEVELOP -- dsh-rest-api` | empty |
+| T5 | Markdown lint | clean |
+
+### 10.1 Where the build departs from §8
+
+- **Four test names lose "A".** Checkstyle's `AbbreviationAsWordInName` rejects "ACopy" in a
+  method name, so `…_shouldReturnACopyNotTheStoredDocument` became
+  `…_shouldReturnCopyNotTheStoredDocument` and `storeDocument_whenACopyFromBeforeAnAdvance…`
+  became `storeDocument_whenCopyFromBeforeAnAdvance…`. §8 carries the new names.
+- **The many-callers case parks every thread before releasing them.** A second latch, `ready`,
+  counts the eight threads in before `start` releases them, so every round starts all eight
+  callers waiting at once. `start` is still the one latch that releases them.
+- **Two §8 cases are split in two.** `copy_whenChanged_shouldLeaveTheOriginalAsItWas` lost its
+  reverse to `copy_whenOriginalChanged_shouldLeaveTheCopyAsItWas`, and
+  `advanceStatus_whenNoDocumentHasTheId_shouldCreateNothing` lost its after-clearing half to
+  `advanceStatus_whenTheDocumentWasCleared_shouldCreateNothing`. One behaviour to a test.
+- **`InMemoryDocumentDaoTest` holds no test of its own.** None turned out to be the in-memory
+  store's alone.
