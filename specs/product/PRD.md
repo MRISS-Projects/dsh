@@ -1232,7 +1232,8 @@ Every open parent-poms issue has a milestone since 2026-10-02 (§3). Since the r
   the test profile's properties file, because task 8 removes those settings. It was retitled on
   GitHub that day.
 - `#185` — The contract says every submission gets a new token; a resubmitted file keeps its token.
-- `#186` — `test-credential-step.sh` expects the parent 3.8.0-SNAPSHOT; the pin is 3.11.2.
+- `#186` — `test-credential-step.sh` hard-codes the parent version, so a re-pin breaks one of its
+  cases.
 - `#188` — Publish the Postman collections' results on the Maven site.
 
   None is an ADR-001 phase task. All three came out of `#137` on 2026-11-08, and none was folded
@@ -1240,9 +1241,10 @@ Every open parent-poms issue has a milestone since 2026-10-02 (§3). Since the r
   predates the code change that made a resubmitted file keep its token, and which side is right
   is the owner's call, not `#137`'s. `#137`'s collection keeps clear of the case. `#186` was found
   when `#137` edited the script's usage comment: one case hard-codes a parent version from before
-  `#120`. `#188` is `#137`'s Task 7 Step 7. `#137` writes newman's reports, but nothing publishes
-  them, and how they reach the site is a story of its own. The three sit in this wave because
-  none depends on ADR-003.
+  `#120`. It was retitled on GitHub on 2026-11-28, when the 3.11.3 re-pin made its title,
+  which named 3.11.2, stale too. `#188` is `#137`'s Task 7 Step 7. `#137` writes newman's reports,
+  but nothing publishes them, and how they reach the site is a story of its own. The three sit in
+  this wave because none depends on ADR-003.
 - `#190` — **closed** — PR #191. README describes DSH today: correct the storage sentence, and
   point the overview at the wiki.
 
