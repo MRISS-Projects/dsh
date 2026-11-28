@@ -78,8 +78,9 @@ public class InMemoryDocumentDao implements DocumentDao {
 
     /**
      * Replaces the entry in one atomic step of the map, so the comparison and the write are one
-     * operation and the advance takes no lock: {@link ConcurrentHashMap} makes this call and a
-     * {@code put} on the same key atomic against each other.
+     * operation: {@link ConcurrentHashMap} makes this call, a {@code put} and a {@code clear} atomic
+     * against each other on one key. The map locks part of itself while the function runs, so the
+     * function stays short and never touches the map.
      */
     @Override
     public StatusAdvance advanceStatus(String id, DocumentStatus expected, DocumentStatus target) {

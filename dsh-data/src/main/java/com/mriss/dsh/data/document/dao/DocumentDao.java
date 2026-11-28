@@ -16,7 +16,9 @@ import com.mriss.dsh.data.models.DocumentStatus;
  *   <li><b>An id, a file hash and a token each name one document at most.</b></li>
  *   <li><b>An advance is atomic</b> (Atomicity, requirement 1). No other write to the document comes
  *       between the comparison and the write. Of callers attempting one advance at once, one gets
- *       {@link StatusAdvance.Outcome#ADVANCED} and the rest {@link StatusAdvance.Outcome#FOUND_CHANGED}.</li>
+ *       {@link StatusAdvance.Outcome#ADVANCED} and the rest {@link StatusAdvance.Outcome#FOUND_CHANGED}.
+ *       An advance whose target is the status it expects is outside that: it changes nothing, so
+ *       every caller gets {@link StatusAdvance.Outcome#ADVANCED}.</li>
  *   <li><b>A read returns a committed state</b> (requirement 2): the document as it was before a
  *       write or as it is after, never part of one. A read takes no lock and does not wait for a
  *       writer.</li>
@@ -24,8 +26,9 @@ import com.mriss.dsh.data.models.DocumentStatus;
  *       This is the flow's to keep, not the store's: a store cannot see what a status claims.</li>
  *   <li><b>After the first store, a write names its fields</b> (requirement 4). An advance writes
  *       the status and its message only. <b>One exception remains:</b> {@link #storeDocument(Document)}
- *       given a document already stored replaces it whole. The submission flow's enqueue path needs
- *       it; Wave 2 task 1 deletes that path and removes the exception.</li>
+ *       given a document already stored replaces it whole. The submission flow needs it, to reset a
+ *       resubmitted document and to record its enqueueing; Wave 2 task 1 deletes the enqueue path and
+ *       removes the exception.</li>
  *   <li><b>A caller holds a copy, never the stored object</b> (requirement 5). Changing a document a
  *       finder returned, or one after storing it, changes nothing in the store. The one change a
  *       store makes to its argument is to give a new document its id.</li>
@@ -38,10 +41,14 @@ import com.mriss.dsh.data.models.DocumentStatus;
 public interface DocumentDao {
 
     /**
-     * Writes a document to the database.
+     * Writes a document to the database, under its own id if it has one. A document with no id is
+     * given a new one, on the instance itself.
      *
-     * @param document the document to add
-     * @return the id of the new added document
+     * @param document the document to add, or to replace whole when it is already stored
+     * @return the id of the document
+     * @throws IllegalArgumentException if the document is null, or has no file hash or no token
+     * @throws IllegalStateException if another document has the file hash or the token, or if the
+     *     document stored under the id has another file hash or token; nothing is written
      */
     String storeDocument(Document document);
 
@@ -49,7 +56,7 @@ public interface DocumentDao {
      * Gets a document by its internal unique id.
      *
      * @param id the unique internal database id of a document
-     * @return the document
+     * @return a copy of the document, or null when no document has that id or it is null
      */
     Document findDocumentById(String id);
 
@@ -58,7 +65,7 @@ public interface DocumentDao {
      * belongs to one document at most.
      *
      * @param documentHash the hash based on document original binary content
-     * @return the document, or null when no document has that hash
+     * @return a copy of the document, or null when no document has that hash or it is null
      */
     Document findDocumentByHash(String documentHash);
 
@@ -66,7 +73,7 @@ public interface DocumentDao {
      * Gets a document by its generated processing token.
      *
      * @param token the token to be used to search for the document
-     * @return the document
+     * @return a copy of the document, or null when no document has that token or it is null
      */
     Document findDocumentByToken(String token);
 
