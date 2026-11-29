@@ -1147,7 +1147,8 @@ are.
    2026-11-18:** `#192` — **closed** — PR #194. **Task 4 was done on 2026-11-21:** `#195` —
    **closed** — PR #196. Step 8 is complete.
 9. Tasks 9 and 10, the new behaviour in `dsh-data`. They come after `#120`, so that new code is
-   written on the final Spring Boot line, and after `#132`.
+   written on the final Spring Boot line, and after `#132`. **Task 9 was done on 2026-11-29:**
+   `#198` — **closed** — PR #199.
 10. `#148`, last, before the 0.4.0 release candidate. It should learn from everything this wave
     changes in the build. The commit gate and the production smoke check that the findings (§9.1)
     give the skill are not part of it: no tier exists before Wave 4. They are Wave 7 task 3.
@@ -1518,10 +1519,17 @@ no MongoDB dependency, and no `spring-data-solr` either, because Wave 2 task 3 r
 
    Until 2026-10-13 this task wrapped `DocumentRepository` behind a
    `DocumentPersistenceRepository` interface and marked the wrapper `@Deprecated`.
-9. **The conditional status advance, and the store's contract.** `DocumentDao` gains an advance
-   that names the status it expects, and applies only if the stored status is still that one
-   (ADR-003, section 1). The contract is written on the interface: the advance is atomic, a write
-   names its fields, and a read returns a copy. One contract test holds it, with a case of two
+9. **Done on 2026-11-29: the conditional status advance, and the store's contract.** `#198` —
+   **closed** — PR #199. DocumentDao: a conditional status advance, and a contract every store is
+   tested against. The story's spec,
+   `specs/stories/198-conditional-status-advance-store-contract.md`, holds the evidence. The
+   contract test lives in `dsh-data`, which publishes it in a test jar limited to its package. One
+   line changed in `dsh-rest-api`: a store now returns copies, so a resubmitted document's reset is
+   stored before its token is answered. The plan as written is kept below.
+
+   `DocumentDao` gains an advance that names the status it expects, and applies only if the stored
+   status is still that one (ADR-003, section 1). The contract is written on the interface: the
+   advance is atomic, a write names its fields, and a read returns a copy. One contract test holds it, with a case of two
    callers attempting one advance at once, and every implementation passes that same test. Where
    the test class lives, so that `dsh-gcp` can run it in Wave 5, is this task's to choose. Only
    the in-memory implementation exists to satisfy it. (ADR-001 Phase 1: the rest of task 1.1.)
@@ -1592,7 +1600,10 @@ in-memory channels, with no RabbitMQ and no Solr. Every task depends on ADR-003.
   knowingly: status is wrong for overlapping submissions until Wave 2. **On 2026-11-08 `#137`'s runs
   reproduced it without any overlap.** A resubmitted file reuses its stored document, so one ack
   reaches two handlers, and the document moves past `QUEUED_FOR_INDEXING_SUCCESS`. The evidence is in
-  a comment on `#142`, and the contract side of resubmission is `#185`.
+  a comment on `#142`, and the contract side of resubmission is `#185`. **Since `#198`** each handler
+  holds a copy of its own, so two handlers no longer move one shared document; instead, the last to
+  store its copy overwrites the other's status. That is read from the code, not from a new run, and
+  the defect stands.
 - `#193` — ADR-003 gives two pictures of a hop with no profile: two channels an executor joins, or
   one channel backed by an executor.
 
