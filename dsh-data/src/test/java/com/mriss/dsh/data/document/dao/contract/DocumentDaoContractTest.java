@@ -404,6 +404,20 @@ public abstract class DocumentDaoContractTest {
         assertThat(dao.findDocumentById(id).getDocumentStatus()).isEqualTo(DocumentStatus.QUEUED_FOR_INDEXING);
     }
 
+    /** The store checks only the status it finds: which steps are legal is the flow's to know. */
+    @Test
+    public void advanceStatus_whenTheStepIsNotOneOfDocumentStatus_shouldAdvance() throws Exception {
+        String id = dao.storeDocument(document("a"));
+
+        StatusAdvance skipping = dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.INDEXED_SUCCESS);
+        assertThat(skipping).isEqualTo(StatusAdvance.advanced(DocumentStatus.INDEXED_SUCCESS));
+        assertThat(dao.findDocumentById(id).getDocumentStatus()).isEqualTo(DocumentStatus.INDEXED_SUCCESS);
+
+        StatusAdvance backwards = dao.advanceStatus(id, DocumentStatus.INDEXED_SUCCESS, DocumentStatus.CREATED);
+        assertThat(backwards).isEqualTo(StatusAdvance.advanced(DocumentStatus.CREATED));
+        assertThat(dao.findDocumentById(id).getDocumentStatus()).isEqualTo(DocumentStatus.CREATED);
+    }
+
     @Test
     public void advanceStatus_whenNoDocumentHasTheId_shouldCreateNothing() throws Exception {
         Document stored = document("a");
@@ -584,8 +598,10 @@ public abstract class DocumentDaoContractTest {
             }
             assertThat(reading.await(30, TimeUnit.SECONDS)).isTrue();
             for (int i = 0; i < 5000; i++) {
-                dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING);
-                dao.advanceStatus(id, DocumentStatus.QUEUED_FOR_INDEXING, DocumentStatus.CREATED);
+                assertThat(dao.advanceStatus(id, DocumentStatus.CREATED, DocumentStatus.QUEUED_FOR_INDEXING))
+                        .isEqualTo(StatusAdvance.advanced(DocumentStatus.QUEUED_FOR_INDEXING));
+                assertThat(dao.advanceStatus(id, DocumentStatus.QUEUED_FOR_INDEXING, DocumentStatus.CREATED))
+                        .isEqualTo(StatusAdvance.advanced(DocumentStatus.CREATED));
             }
             writing.set(false);
 
