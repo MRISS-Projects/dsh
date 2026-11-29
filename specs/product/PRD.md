@@ -1615,6 +1615,10 @@ runs at step 4 of Wave 1's order of work. Tasks 4 and 5 were split out of task 1
    - **The status recorder.** One component records every transition, at twelve points, through
      the conditional advance of Wave 1 task 9. No stage writes a status, and no stage creates a
      document: an advance changes nothing once the document is gone (ADR-004, section 7).
+   - **`storeDocument` stops replacing a stored document.** `DocumentDao`'s contract names it as the
+     one write that still replaces a whole document, kept by Wave 1 task 9 (`#198`) for the enqueue
+     path this task deletes, and for the reset of a resubmitted file, whose meaning is `#185`'s.
+     This task removes it, with the contract test's case that pins it.
    - **`/submit` stores and sends before it answers.** The `@Async` call after the response is
      removed, and the document is stored as `CREATED` before the first point.
    - **The RabbitMQ enqueue path is deleted**: `enqueue-docId-context.xml`,
@@ -1877,6 +1881,8 @@ such layer, so the two are one task now, and task 3 is new.
    The mapping of `Document` to Firestore is inside the module, and `Document` carries no
    provider's annotation. The status advance is a transaction that reads the document and writes
    the status only if it matches. It passes Wave 1 task 9's contract test against the emulator.
+   That test has concurrent cases, which the emulator cannot prove (ADR-003, F11 and A3). This task
+   decides what its emulator run does with them; task 7 proves two callers on Firestore itself.
 3. **Corpus term statistics on Firestore**, behind the interface of Wave 3 task 2, with a bound on
    the writes per document (ADR-003, section 5). It passes that task's contract test against the
    emulator. It proves assumption A4: a layout exists that bounds the writes, fits Firestore's

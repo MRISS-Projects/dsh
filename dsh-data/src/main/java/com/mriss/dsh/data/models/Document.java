@@ -6,6 +6,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -113,6 +114,46 @@ public final class Document {
         relevantSentences = new TreeSet<Sentence>(SentenceSorter.getInstance());
         documentStatus = DocumentStatus.CREATED;
         documentStatusMessage = DocumentStatus.CREATED.getStatusMessage();
+    }
+
+    /**
+     * Copies every field of a document but its status, which it takes as given. The file hash is
+     * copied, not computed again. The contents are shared: the array is cloned when it comes in and
+     * when it is read, so no caller holds it.
+     */
+    private Document(Document source, DocumentStatus documentStatus, String documentStatusMessage) {
+        this.id = source.id;
+        this.title = source.title;
+        this.token = source.token;
+        this.fileHash = source.fileHash;
+        this.keyWords = source.keyWords == null ? null : new TreeSet<>(source.keyWords);
+        this.relevantSentences = source.relevantSentences == null ? null : new TreeSet<>(source.relevantSentences);
+        this.originalFileContents = source.originalFileContents;
+        this.documentStatus = documentStatus;
+        this.documentStatusMessage = documentStatusMessage;
+    }
+
+    /**
+     * Returns a copy of this document that shares nothing a caller can change with it. Both sets keep
+     * their ordering.
+     *
+     * @return a copy with every field of this document, the id included
+     */
+    public Document copy() {
+        return new Document(this, documentStatus, documentStatusMessage);
+    }
+
+    /**
+     * Returns a copy of this document at another status, with that status's message. This document
+     * is not changed.
+     *
+     * @param status the status of the copy
+     * @return a copy with every other field of this document
+     * @throws NullPointerException if {@code status} is null
+     */
+    public Document copyAtStatus(DocumentStatus status) {
+        Objects.requireNonNull(status, "status must not be null");
+        return new Document(this, status, status.getStatusMessage());
     }
 
     private static String hashOf(byte[] contents) throws NoSuchAlgorithmException {

@@ -88,6 +88,28 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- #198: publishes DocumentDaoContractTest, so that a store in another module extends it
+			     (ADR-003, section 3, rule 5). Limited to the contract package: target/test-classes
+			     also holds the fixture PDFs and every other test class. A consumer depends on
+			     dsh-data:test-jar in test scope and declares JUnit and AssertJ itself, because a test
+			     jar's dependencies are not transitive. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>contract-test-jar</id>
+						<goals>
+							<goal>test-jar</goal>
+						</goals>
+						<configuration>
+							<includes>
+								<include>com/mriss/dsh/data/document/dao/contract/**</include>
+							</includes>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 		<!-- lifecycle-mapping (m2e Eclipse metadata) removed – not needed at build time (FR003) -->
 	</build>

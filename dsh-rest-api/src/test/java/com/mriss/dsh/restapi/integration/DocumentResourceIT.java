@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -19,6 +22,7 @@ import com.mriss.dsh.data.models.Document;
 import com.mriss.dsh.data.models.DocumentStatus;
 import com.mriss.dsh.data.models.Keyword;
 import com.mriss.dsh.data.models.Sentence;
+import com.mriss.dsh.data.models.TransitionType;
 import com.mriss.dsh.restapi.DshRestApplication;
 import com.mriss.dsh.restapi.dto.TokenDto;
 import com.mriss.dsh.restapi.rest.DocumentResource;
@@ -28,6 +32,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.nio.charset.Charset;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -167,6 +173,38 @@ public class DocumentResourceIT {
         Document stored = documentFrom(testFile1, "Russia-Trump: FBI chief Wray defends agency");
         stored.transitionStatus(com.mriss.dsh.data.models.TransitionType.SUCCESS);
         when(dao.findDocumentByToken(tokenDto.getToken())).thenReturn(stored);
+    }
+
+    /**
+     * A file submitted again has its stored document's reset written first, before it is queued: the
+     * store returns a copy, so nothing but a write takes the previous outcome off it (#198).
+     */
+    @Test
+    public void submit_whenFileIsAlreadyStored_shouldStoreItsResetStatusFirst() throws Exception {
+        Document stored = documentFrom(testFile1, "Russia-Trump: FBI chief Wray defends agency");
+        stored.setId("stored-id");
+        stored.transitionStatus(TransitionType.NEUTRAL);
+        stored.transitionStatus(TransitionType.SUCCESS);
+        List<DocumentStatus> statusesStored = new CopyOnWriteArrayList<>();
+        when(dao.findDocumentByHash(stored.getFileHash())).thenReturn(stored);
+        when(dao.storeDocument(any(Document.class))).thenAnswer(call -> {
+            statusesStored.add(call.<Document>getArgument(0).getDocumentStatus());
+            return "stored-id";
+        });
+        MockMultipartFile file = new MockMultipartFile("contents", "bbc-news-1.pdf", "application/pdf",
+                FileUtils.readFileToByteArray(testFile1));
+
+        startRequest();
+        mockMvc.perform(MockMvcRequestBuilders.multipart("/v1/dsh/document/submit")
+                        .file(file)
+                        .param("title", "Russia-Trump: FBI chief Wray defends agency"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("token").value(stored.getToken()));
+        verify(documentQueueService, timeout(10_000)).enqueueDocumentId(eq("stored-id"), any());
+        endRequest();
+
+        assertEquals(DocumentStatus.CREATED, statusesStored.get(0));
+        assertEquals(DocumentStatus.QUEUED_FOR_INDEXING, statusesStored.get(1));
     }
 
     /**
