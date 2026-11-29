@@ -88,11 +88,11 @@
 					</execution>
 				</executions>
 			</plugin>
-			<!-- #198: publishes DocumentDaoContractTest, so that a store in another module extends it
-			     (ADR-003, section 3, rule 5). Limited to the contract package: target/test-classes
-			     also holds the fixture PDFs and every other test class. A consumer depends on
-			     dsh-data:test-jar in test scope and declares JUnit and AssertJ itself, because a test
-			     jar's dependencies are not transitive. -->
+			<!-- #198, #200: publishes DocumentDaoContractTest and FileStorageServiceContractTest, so that a
+			     store in another module extends them (ADR-003, section 3, rule 5). Limited to the two
+			     contract packages: target/test-classes also holds the fixture PDFs and every other test
+			     class. A consumer depends on dsh-data:test-jar in test scope and declares JUnit and
+			     AssertJ itself, because a test jar's dependencies are not transitive. -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-jar-plugin</artifactId>
@@ -105,6 +105,7 @@
 						<configuration>
 							<includes>
 								<include>com/mriss/dsh/data/document/dao/contract/**</include>
+								<include>com/mriss/dsh/data/storage/contract/**</include>
 							</includes>
 						</configuration>
 					</execution>
