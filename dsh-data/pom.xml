@@ -21,14 +21,10 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter</artifactId>
 		</dependency>
-		<!-- #177: Document uses both directly. They arrived transitively until #177 removed the dependency that brought them. -->
+		<!-- #177: Document uses it directly. It arrived transitively until #177 removed the dependency that brought it. -->
 		<dependency>
 			<groupId>org.springframework.data</groupId>
 			<artifactId>spring-data-commons</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>commons-io</groupId>
-			<artifactId>commons-io</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

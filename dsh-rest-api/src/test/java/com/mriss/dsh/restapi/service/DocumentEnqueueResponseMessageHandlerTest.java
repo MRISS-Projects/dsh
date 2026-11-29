@@ -10,9 +10,8 @@ import static org.mockito.Mockito.verify;
 import com.mriss.dsh.data.models.Document;
 import com.mriss.dsh.data.models.DocumentStatus;
 import com.mriss.dsh.data.models.TransitionType;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,9 +41,8 @@ public class DocumentEnqueueResponseMessageHandlerTest {
     /** Reads the fixture document, moves it to QUEUED_FOR_INDEXING and hands it to the handler. */
     @BeforeEach
     public void setUp() throws Exception {
-        try (InputStream is = new FileInputStream(new File("target/test-classes/pdf/bbc-news-1.pdf"))) {
-            document = new Document(is, "Russia-Trump: FBI chief Wray defends agency");
-        }
+        document = new Document(Files.readAllBytes(Path.of("target/test-classes/pdf/bbc-news-1.pdf")),
+                "Russia-Trump: FBI chief Wray defends agency");
         // Advance to QUEUED_FOR_INDEXING so SUCCESS/ERROR transitions work
         document.transitionStatus(TransitionType.NEUTRAL);
         handler.setDocument(document);

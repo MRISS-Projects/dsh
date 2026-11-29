@@ -29,12 +29,9 @@ import com.mriss.dsh.restapi.rest.DocumentResource;
 import com.mriss.dsh.restapi.service.DocumentEnqueueMessageHandler;
 import com.mriss.dsh.restapi.service.DocumentQueueService;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -144,7 +141,7 @@ public class DocumentResourceIT {
     public void testSubmitDocument() throws Exception {
         MockMultipartFile firstFile = new MockMultipartFile(
                 "contents", "bbc-news-1.pdf", "application/pdf",
-                FileUtils.readFileToByteArray(testFile1));
+                Files.readAllBytes(testFile1.toPath()));
 
         startRequest();
 
@@ -192,7 +189,7 @@ public class DocumentResourceIT {
             return "stored-id";
         });
         MockMultipartFile file = new MockMultipartFile("contents", "bbc-news-1.pdf", "application/pdf",
-                FileUtils.readFileToByteArray(testFile1));
+                Files.readAllBytes(testFile1.toPath()));
 
         startRequest();
         mockMvc.perform(MockMvcRequestBuilders.multipart("/v1/dsh/document/submit")
@@ -214,7 +211,7 @@ public class DocumentResourceIT {
     public void testError() throws Exception {
         MockMultipartFile firstFile = new MockMultipartFile(
                 "contents", "bbc-news-1.pdf", "application/pdf",
-                FileUtils.readFileToByteArray(testFile1));
+                Files.readAllBytes(testFile1.toPath()));
 
         startRequest();
 
@@ -248,7 +245,7 @@ public class DocumentResourceIT {
         // Submit a document first to obtain a token
         MockMultipartFile firstFile = new MockMultipartFile(
                 "contents", "edition.cnn.com-1.pdf", "application/pdf",
-                FileUtils.readFileToByteArray(testFile2));
+                Files.readAllBytes(testFile2.toPath()));
 
         startRequest();
         MvcResult submitResult = mockMvc.perform(
@@ -361,9 +358,7 @@ public class DocumentResourceIT {
     // -------------------------------------------------------------------------
 
     private static Document documentFrom(File file, String title) throws Exception {
-        try (InputStream is = new FileInputStream(file)) {
-            return new Document(is, title);
-        }
+        return new Document(Files.readAllBytes(file.toPath()), title);
     }
 
     /** Opens a request scope, as a servlet container does, for the request-scoped submission service. */

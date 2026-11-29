@@ -637,6 +637,7 @@ public abstract class DocumentDaoContractTest {
         document.transitionStatus(TransitionType.NEUTRAL);
         document.addKeyword(new Keyword("changed", 1.0));
         document.addSentence(new Sentence("Changed.", 1.0, 1));
+        document.setOriginalFileReference("changed");
     }
 
     /** Asserts that a document found in the store is still as {@link #document(String)} built it. */
@@ -644,6 +645,7 @@ public abstract class DocumentDaoContractTest {
         assertThat(found.getDocumentStatus()).isEqualTo(DocumentStatus.CREATED);
         assertThat(found.getKeyWords()).isEmpty();
         assertThat(found.getRelevantSentences()).isEmpty();
+        assertThat(found.getOriginalFileReference()).isNull();
     }
 
     private static Document document(String contents) throws Exception {
@@ -656,12 +658,13 @@ public abstract class DocumentDaoContractTest {
         document.addKeyword(new Keyword("second", 2.0));
         document.addSentence(new Sentence("First.", 1.0, 1));
         document.addSentence(new Sentence("Second.", 2.0, 2));
+        document.setOriginalFileReference("a-reference");
         return document;
     }
 
     private static Document documentWithToken(String token, String contents) throws Exception {
-        return new Document(null, "title of " + contents, token,
-                new TreeSet<>(), new TreeSet<>(), contents.getBytes(StandardCharsets.UTF_8),
+        return new Document(null, "title of " + contents, token, document(contents).getFileHash(),
+                new TreeSet<>(), new TreeSet<>(), null,
                 DocumentStatus.CREATED, DocumentStatus.CREATED.getStatusMessage());
     }
 }

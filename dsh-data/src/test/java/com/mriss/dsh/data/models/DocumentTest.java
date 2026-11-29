@@ -2,7 +2,6 @@ package com.mriss.dsh.data.models;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -10,15 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.Iterator;
+import java.util.SortedSet;
 import java.util.TreeSet;
-import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -36,11 +33,12 @@ public class DocumentTest {
 
     private static final String BBC_PDF = "target/test-classes/pdf/bbc-news-1.pdf";
 
+    /** The SHA-256 of the bytes 1, 2 and 3, as sha256sum computes it. It starts with a zero. */
+    private static final String HASH_OF_123 = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+
     private Document docAllArgsConstructor;
 
     private Document docTitleContentsConstructor;
-
-    private Document docTitleContentsFromStreamConstructor;
 
     private Document anotherDocument;
 
@@ -49,38 +47,29 @@ public class DocumentTest {
     public void setUp() throws Exception {
         docAllArgsConstructor = documentWithAllArgs();
         docTitleContentsConstructor = documentWithTitleAndContents();
-        docTitleContentsFromStreamConstructor = documentWithTitleAndContentsFromStream();
         anotherDocument = anotherDocument();
     }
 
-    private static Document documentWithAllArgs() throws NoSuchAlgorithmException, IOException {
-        return new Document(null, TITLE, "token-of-all-args",
+    private static Document documentWithAllArgs() throws Exception {
+        return new Document(null, TITLE, "token-of-all-args", documentWithTitleAndContents().getFileHash(),
                 new TreeSet<>(KeywordSorter.getInstance()),
                 new TreeSet<>(SentenceSorter.getInstance()),
-                FileUtils.readFileToByteArray(new File(BBC_PDF)),
+                null,
                 DocumentStatus.CREATED,
                 DocumentStatus.CREATED.getStatusMessage());
     }
 
     private static Document documentWithTitleAndContents() throws Exception {
-        return new Document(FileUtils.readFileToByteArray(new File(BBC_PDF)), TITLE);
-    }
-
-    private static Document documentWithTitleAndContentsFromStream() throws Exception {
-        try (InputStream is = new FileInputStream(new File(BBC_PDF))) {
-            return new Document(is, TITLE);
-        }
+        return new Document(Files.readAllBytes(Path.of(BBC_PDF)), TITLE);
     }
 
     private static Document anotherDocument() throws Exception {
-        try (InputStream is = new FileInputStream(new File("target/test-classes/pdf/edition.cnn.com-1.pdf"))) {
-            return new Document(is, "Emails show Trump Tower meeting follow-up");
-        }
+        return new Document(Files.readAllBytes(Path.of("target/test-classes/pdf/edition.cnn.com-1.pdf")),
+                "Emails show Trump Tower meeting follow-up");
     }
 
     @Test
     public void testDocumentStatus() {
-        assertEquals(DocumentStatus.CREATED, docTitleContentsFromStreamConstructor.getDocumentStatus());
         assertEquals(DocumentStatus.CREATED, docTitleContentsConstructor.getDocumentStatus());
         assertEquals(DocumentStatus.CREATED, docAllArgsConstructor.getDocumentStatus());
         assertEquals(DocumentStatus.CREATED, anotherDocument.getDocumentStatus());
@@ -88,12 +77,9 @@ public class DocumentTest {
 
     @Test
     public void testHashCode() {
-        assertNotNull(docTitleContentsFromStreamConstructor.hashCode());
         assertNotNull(docTitleContentsConstructor.hashCode());
         assertNotNull(docAllArgsConstructor.hashCode());
 
-        logger.info("docTitleContentsFromStreamConstructor.hashCode(): "
-                + docTitleContentsFromStreamConstructor.hashCode());
         logger.info("docTitleContentsConstructor.hashCode(): " + docTitleContentsConstructor.hashCode());
         logger.info("docAllArgsConstructor.hashCode(): " + docAllArgsConstructor.hashCode());
 
@@ -113,19 +99,10 @@ public class DocumentTest {
     }
 
     @Test
-    public void testDocumentInputStreamString() {
-        assertNotNull(docTitleContentsFromStreamConstructor);
-        assertEquals("Russia-Trump: FBI chief Wray defends agency", docTitleContentsFromStreamConstructor.getTitle());
-    }
-
-    @Test
     public void testGetToken() {
-        assertNotNull(docTitleContentsFromStreamConstructor.getToken());
         assertNotNull(docTitleContentsConstructor.getToken());
         assertNotNull(docAllArgsConstructor.getToken());
 
-        logger.info("docTitleContentsFromStreamConstructor.getToken(): "
-                + docTitleContentsFromStreamConstructor.getToken());
         logger.info("docTitleContentsConstructor.getToken(): " + docTitleContentsConstructor.getToken());
         logger.info("docAllArgsConstructor.getToken(): " + docAllArgsConstructor.getToken());
     }
@@ -180,15 +157,6 @@ public class DocumentTest {
     }
 
     @Test
-    public void testGetOriginalFileContents() throws IOException {
-        assertNotNull(docAllArgsConstructor);
-        File written = new File("target/test-file.pdf");
-        FileUtils.writeByteArrayToFile(written, docAllArgsConstructor.getOriginalFileContents());
-        assertTrue(written.exists());
-        assertEquals(new File(BBC_PDF).length(), written.length());
-    }
-
-    @Test
     public void testEqualsObject() throws NoSuchAlgorithmException {
         assertNotNull(docAllArgsConstructor);
         assertNotNull(docTitleContentsConstructor);
@@ -198,7 +166,6 @@ public class DocumentTest {
 
         assertNotEquals(docAllArgsConstructor, anotherDocument);
         assertNotEquals(docTitleContentsConstructor, anotherDocument);
-        assertNotEquals(docTitleContentsFromStreamConstructor, anotherDocument);
 
         assertNotEquals(docAllArgsConstructor, null);
         assertNotEquals(docAllArgsConstructor, new Object());
@@ -258,24 +225,35 @@ public class DocumentTest {
         assertEquals("some-id", d.getId());
     }
 
-    /** Covers the full-args constructor: the file hash is the SHA-256 of the contents given. */
     @Test
-    public void testFullArgsConstructor() throws NoSuchAlgorithmException {
-        Document d = new Document("id1", "title1", "token1",
-                new TreeSet<>(KeywordSorter.getInstance()),
-                new TreeSet<>(SentenceSorter.getInstance()),
-                new byte[]{1, 2, 3},
-                DocumentStatus.CREATED,
-                DocumentStatus.CREATED.getStatusMessage());
-        assertEquals("id1", d.getId());
-        assertEquals("title1", d.getTitle());
-        assertEquals("token1", d.getToken());
-        assertEquals("039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81", d.getFileHash());
-        assertEquals(DocumentStatus.CREATED, d.getDocumentStatus());
-        assertNotNull(d.getDocumentStatusMessage());
-        assertNotNull(d.getOriginalFileContents());
-        assertNotNull(d.getKeyWords());
-        assertNotNull(d.getRelevantSentences());
+    public void constructor_whenGivenContents_shouldHashThem() throws Exception {
+        assertThat(new Document(new byte[] {1, 2, 3}, TITLE).getFileHash()).isEqualTo(HASH_OF_123);
+    }
+
+    /** The reference is known once the file is stored, which needs the hash first. */
+    @Test
+    public void constructor_whenGivenContents_shouldHaveNoReference() throws Exception {
+        assertThat(new Document(new byte[] {1, 2, 3}, TITLE).getOriginalFileReference()).isNull();
+    }
+
+    /** A store rebuilds a document without its bytes: the hash is given, not computed. */
+    @Test
+    public void constructor_whenGivenAllFields_shouldHaveEachOfThem() {
+        SortedSet<Keyword> keyWords = new TreeSet<>(KeywordSorter.getInstance());
+        SortedSet<Sentence> sentences = new TreeSet<>(SentenceSorter.getInstance());
+
+        Document d = new Document("id1", "title1", "token1", "hash1", keyWords, sentences, "reference1",
+                DocumentStatus.INDEXING, "message1");
+
+        assertThat(d.getId()).isEqualTo("id1");
+        assertThat(d.getTitle()).isEqualTo("title1");
+        assertThat(d.getToken()).isEqualTo("token1");
+        assertThat(d.getFileHash()).isEqualTo("hash1");
+        assertThat(d.getKeyWords()).isSameAs(keyWords);
+        assertThat(d.getRelevantSentences()).isSameAs(sentences);
+        assertThat(d.getOriginalFileReference()).isEqualTo("reference1");
+        assertThat(d.getDocumentStatus()).isEqualTo(DocumentStatus.INDEXING);
+        assertThat(d.getDocumentStatusMessage()).isEqualTo("message1");
     }
 
     /** Covers Document.equals() when both documents have null fileHash. */
@@ -301,30 +279,11 @@ public class DocumentTest {
         assertEquals("20241230", Document.tokenDatePrefix(LocalDate.of(2024, 12, 30)));
     }
 
-    /** Neither the array given nor the array returned can change the document's contents. */
-    @Test
-    public void originalFileContents_isNotSharedWithTheCaller() throws Exception {
-        byte[] contents = {1, 2, 3};
-        Document document = new Document(contents, "title");
-        contents[0] = 9;
-        document.getOriginalFileContents()[1] = 9;
-        assertArrayEquals(new byte[] {1, 2, 3}, document.getOriginalFileContents());
-    }
-
-    /** The full-args constructor copies the contents too. */
-    @Test
-    public void originalFileContents_isNotSharedWithTheCaller_fullArgsConstructor() throws Exception {
-        byte[] contents = {1, 2, 3};
-        Document document = new Document("id", "title", "token", null, null, contents, DocumentStatus.CREATED, "m");
-        contents[0] = 9;
-        assertArrayEquals(new byte[] {1, 2, 3}, document.getOriginalFileContents());
-    }
-
     /** A document built from a title alone has no contents, so no file hash. */
     @Test
     public void testTitleConstructorHasNoFileHash() throws NoSuchAlgorithmException {
         Document d = new Document("test");
-        assertNull(d.getOriginalFileContents());
+        assertNull(d.getOriginalFileReference());
         assertNull(d.getFileHash());
     }
 
@@ -347,11 +306,13 @@ public class DocumentTest {
         copy.addSentence(new Sentence("added to the copy", 9.0, 9));
         copy.transitionStatus(TransitionType.NEUTRAL);
         copy.setId("other");
+        copy.setOriginalFileReference("other");
 
         assertThat(original.getKeyWords()).hasSize(2);
         assertThat(original.getRelevantSentences()).hasSize(2);
         assertThat(original.getDocumentStatus()).isEqualTo(DocumentStatus.INDEXING);
         assertThat(original.getId()).isEqualTo("the-id");
+        assertThat(original.getOriginalFileReference()).isEqualTo("the-reference");
     }
 
     @Test
@@ -363,11 +324,13 @@ public class DocumentTest {
         original.addSentence(new Sentence("added to the original", 9.0, 9));
         original.transitionStatus(TransitionType.NEUTRAL);
         original.setId("other");
+        original.setOriginalFileReference("other");
 
         assertThat(copy.getKeyWords()).hasSize(2);
         assertThat(copy.getRelevantSentences()).hasSize(2);
         assertThat(copy.getDocumentStatus()).isEqualTo(DocumentStatus.INDEXING);
         assertThat(copy.getId()).isEqualTo("the-id");
+        assertThat(copy.getOriginalFileReference()).isEqualTo("the-reference");
     }
 
     @Test
@@ -379,30 +342,17 @@ public class DocumentTest {
     }
 
     @Test
-    public void copy_whenSetsAndContentsAreNull_shouldKeepThemNull() throws Exception {
-        Document original = new Document("id", "title", "token", null, null, null,
+    public void copy_whenEveryFieldButTheStatusIsNull_shouldKeepThemNull() {
+        Document original = new Document(null, null, null, null, null, null, null,
                 DocumentStatus.CREATED, DocumentStatus.CREATED.getStatusMessage());
 
         Document copy = original.copy();
 
         assertThat(copy.getKeyWords()).isNull();
         assertThat(copy.getRelevantSentences()).isNull();
-        assertThat(copy.getOriginalFileContents()).isNull();
         assertThat(copy.getFileHash()).isNull();
+        assertThat(copy.getOriginalFileReference()).isNull();
         assertThat(copy).usingRecursiveComparison().isEqualTo(original);
-    }
-
-    /** A copy may hold the same array, because no caller ever gets it: a read returns a clone. */
-    @Test
-    public void copy_whenContentsReadFromItAreChanged_shouldLeaveBothDocumentsAsTheyWere() throws Exception {
-        Document original = fullyPopulated();
-        Document copy = original.copy();
-
-        copy.getOriginalFileContents()[0] = 9;
-        original.getOriginalFileContents()[1] = 9;
-
-        assertThat(copy.getOriginalFileContents()).containsExactly(1, 2, 3);
-        assertThat(original.getOriginalFileContents()).containsExactly(1, 2, 3);
     }
 
     @Test
@@ -427,11 +377,11 @@ public class DocumentTest {
         assertThatThrownBy(() -> original.copyAtStatus(null)).isInstanceOf(NullPointerException.class);
     }
 
-    private static Document fullyPopulated() throws Exception {
-        Document document = new Document("the-id", TITLE, "the-token",
+    private static Document fullyPopulated() {
+        Document document = new Document("the-id", TITLE, "the-token", HASH_OF_123,
                 new TreeSet<>(KeywordSorter.getInstance()),
                 new TreeSet<>(SentenceSorter.getInstance()),
-                new byte[] {1, 2, 3},
+                "the-reference",
                 DocumentStatus.INDEXING,
                 DocumentStatus.INDEXING.getStatusMessage());
         document.addKeyword(new Keyword("first", 1.0));
