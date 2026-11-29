@@ -1,5 +1,6 @@
 package com.mriss.dsh.restapi.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -9,8 +10,10 @@ import static org.mockito.Mockito.when;
 
 import com.mriss.dsh.data.document.dao.DocumentDao;
 import com.mriss.dsh.data.models.Document;
-import java.io.File;
-import org.apache.commons.io.FileUtils;
+import com.mriss.dsh.data.storage.FileStorageService;
+import com.mriss.dsh.data.storage.StoredObjectKind;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,8 +26,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Tests for {@link DocumentHandlingServiceImpl}.
  *
- * <p>The document store ({@link DocumentDao}) is mocked; the real service logic is exercised
- * through the mocked DAO, with no Spring context.
+ * <p>The document store ({@link DocumentDao}) and the file store ({@link FileStorageService}) are
+ * mocked; the real service logic is exercised through the mocks, with no Spring context.
  */
 @ExtendWith(MockitoExtension.class)
 public class DocumentHandlingServiceImplTest {
@@ -35,6 +38,10 @@ public class DocumentHandlingServiceImplTest {
     @Mock
     private DocumentDao dao;
 
+    /** Mock file store. */
+    @Mock
+    private FileStorageService fileStorage;
+
     @InjectMocks
     private DocumentHandlingServiceImpl service;
 
@@ -44,7 +51,7 @@ public class DocumentHandlingServiceImplTest {
     @BeforeEach
     public void before() throws Exception {
         docForTest1 = new Document(
-                FileUtils.readFileToByteArray(new File("target/test-classes/pdf/bbc-news-1.pdf")),
+                Files.readAllBytes(Path.of("target/test-classes/pdf/bbc-news-1.pdf")),
                 "Russia-Trump: FBI chief Wray defends agency");
     }
 
@@ -98,5 +105,15 @@ public class DocumentHandlingServiceImplTest {
 
         assertNotNull(result);
         verify(dao).findDocumentByToken(token);
+    }
+
+    /** A submitted file goes to the file store as the document's original file. */
+    @Test
+    public void storeOriginalFile_shouldStoreItAsTheOriginalFile() {
+        byte[] contents = {1, 2, 3};
+        String hash = docForTest1.getFileHash();
+        when(fileStorage.store(hash, StoredObjectKind.ORIGINAL_FILE, contents)).thenReturn("a-reference");
+
+        assertEquals("a-reference", service.storeOriginalFile(hash, contents));
     }
 }
