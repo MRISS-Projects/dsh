@@ -453,3 +453,26 @@ Final runs, after the fixes:
 | Coverage | `dsh-data` LINE 0.9896 (286/289), BRANCH 1.0000 (104/104). `dsh-rest-api` LINE 0.9762 (123/126), BRANCH 0.9667 (29/30) |
 | Gate 3, `mvn -B clean verify -DintegrationTests -pl dsh-data,dsh-rest-api -amd` | exit 0. 26 integration tests |
 | The whole contract test, 39 cases, 10 runs in a row | 10 of 10 pass |
+
+### 10.3 Review round 1 on PR #199
+
+Copilot, at `Balanced`, on `db88df643`, on 2026-11-28: one finding.
+
+| Finding | Verdict | Outcome |
+|---|---|---|
+| 4729260491: the concurrent-read case discards the outcome of its reverse advance, so a store that rejects that step passes, and the read check stops exercising changes | Valid, both halves reproduced | Fixed in `fdcb485d7` |
+
+A store that rejects every step outside `DocumentStatus.transition` passed all 39 cases, against
+AC001. One that also writes the status before its message passed 2 runs of 5. The fix asserts
+`ADVANCED` on both calls, as proposed, and adds
+`advanceStatus_whenTheStepIsNotOneOfDocumentStatus_shouldAdvance`, so that AC001 does not rest on
+a concurrent case that Wave 5 may leave out of its emulator run.
+
+| Check, after the fix | Result |
+|---|---|
+| The rejecting store | fails both cases |
+| The rejecting store that also tears its write, 5 runs | 5 of 5 fail, on the rejection |
+| A store that only tears its write, 5 runs | 5 of 5 fail, on the torn read |
+| The real store, 40 cases, 10 runs in a row | 10 of 10 pass |
+| Gates 1 and 2 | exit 0. `dsh-data` 109 tests, `dsh-rest-api` 44 |
+| Gate 3 | not run: no production code changed in the round |
