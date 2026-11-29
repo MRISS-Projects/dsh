@@ -6,10 +6,11 @@ This REST API has three main methods:
 
 1. **`submit`**: Upload a PDF or HTML file.
    - Receives the file.
-   - Stores the file in the document store, as a document with:
+   - Stores the file in the file store.
+   - Stores a document in the document store, with:
      - Token
      - Unique hash for the file
-     - File contents
+     - Reference to the stored file
      - Keywords field
      - Most relevant sentences field
      - Success/Error message field

@@ -43,10 +43,12 @@ curl -X POST http://localhost:8080/v1/dsh/document/submit \
 {"token":"2026101461d279be-cc9e-40f3-a373-cd3fdabdcdf7","message":""}
 ```
 
-- **`/submit` does not wait for the store or the enqueue.** Both run asynchronously and race the
-  response, so `/status` can answer `TOKEN_NOT_FOUND` for a moment (from the code: in 20 tries a
-  live run never saw it, because the store finished first), and a store that cannot be reached does
-  not fail the submission.
+- **`/submit` waits for the file to be stored**, so a file that cannot be stored fails the
+  submission.
+- **`/submit` does not wait for the document store or the enqueue.** Both run asynchronously and
+  race the response, so `/status` can answer `TOKEN_NOT_FOUND` for a moment (from the code: in 20
+  tries a live run never saw it, because the store finished first), and a document store that
+  cannot be reached does not fail the submission.
 - **Every submission gets a new token**, the same file included.
 - **The token is opaque** to a client.
 
@@ -86,6 +88,7 @@ Recorded against a running `dsh-rest-api` on 2026-10-14 (story `#162`,
 | `/submit` without `title` or without `contents` | `400` | `ErrorBody` |
 | `/submit` with a body that is not `multipart/form-data` | `400` | `ErrorBody` |
 | `/submit` with a file over 1 MB, or a request over 10 MB | `500` | `ErrorBody`. Spring Boot's multipart defaults reject the upload before the controller runs |
+| `/submit` while the file store cannot store the file (from the code) | `200` | `TokenDto`: `token` `ERROR`, `message` `Error submitting file: The file could not be stored.` No record is created or changed |
 | `/submit` while the document store cannot be reached | `200` | `TokenDto`: a token, `message` `""`. If the store is still unreachable when its client's 30-second timeout ends, the document is not stored, and `/status` then answers `TOKEN_NOT_FOUND` for that token |
 | `/status/{token}` for a known token | `200` | `DocumentStatusDto`: the status and its message |
 | `/status/{token}` for an unknown token | `200` | `DocumentStatusDto`: `status` `TOKEN_NOT_FOUND`, `message` `No token was found with the contents: <token>` |

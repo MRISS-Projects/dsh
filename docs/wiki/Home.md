@@ -6,11 +6,12 @@ sentences through automatic document summarization.
 
 ## What DSH does today
 
-DSH accepts a PDF document, keeps it in a document store, in memory by default, puts the
-document's id on a queue for indexing, and reports the document's processing status. Nothing takes
-the id off that queue yet, so DSH does not index documents and does not extract keywords or
-sentences. The REST API has two operations: submit a document and receive a token, and ask for the
-status of the document a token was issued for.
+DSH accepts a PDF document, keeps the file in a file store, a directory by default, and the
+document's record in a document store, in memory by default, puts the document's id on a queue for
+indexing, and reports the document's processing status. Nothing takes the id off that queue yet, so
+DSH does not index documents and does not extract keywords or sentences. The REST API has two
+operations: submit a document and receive a token, and ask for the status of the document a token
+was issued for.
 
 ## The pipeline
 

@@ -118,7 +118,7 @@ ADR-003 adds two interfaces to `dsh-data`: `FileStorageService` (Wave 1 task 10)
 | Aspect | Detail |
 | -------- | -------- |
 | **Document metadata & highlights** | Stored in **Firestore**. The mapping lives in the Firestore implementation, in `dsh-gcp`. The `Document` model in `dsh-data` carries no provider's annotation. |
-| **Original file binary contents** | Stored in **Google Cloud Storage (GCS)**. The `Document` entity's `byte[] originalFileContents` field, whose size no requirement bounds, will be replaced with a `String fileStorageUri` pointing to the GCS object. This is required because Firestore limits one document to **1 MiB** (ADR-003, F7). |
+| **Original file binary contents** | Stored in **Google Cloud Storage (GCS)**. The `Document` entity's `byte[] originalFileContents` field, whose size no requirement bounds, is replaced with a reference to the object, opaque to the record (`#200`). This is required because Firestore limits one document to **1 MiB** (ADR-003, F7). |
 | **The indexing stage's output** | Also stored in **Cloud Storage**, beside the original file: the extracted text and the document's own term frequencies. The record in Firestore holds only what does not grow with the document (ADR-003, section 1). |
 | **Corpus term statistics** | Stored in **Firestore**, behind an interface of their own, with a bound on the writes per document (ADR-003, section 5). |
 | **Spring dependency** | `spring-cloud-gcp-starter-data-firestore`, `spring-cloud-gcp-starter-storage`, in `dsh-gcp` only |
@@ -159,7 +159,7 @@ Tasks 1.1 and 1.2 are delivered in an order that writes no MongoDB code: after 1
 | 2.1 | `dsh-gcp` | Create the module. Add `spring-cloud-gcp-starter-data-firestore` and `spring-cloud-gcp-starter-storage` dependencies. `dsh-rest-api` depends on it at `runtime` scope, and no other module does. |
 | 2.2 | `dsh-gcp` | Map `Document` fields to Firestore, inside the module. |
 | 2.3 | `dsh-gcp` | Create `FirestoreDocumentDao implements DocumentDao`, selected by `dsh.persistence=firestore`. The status advance is a transaction that reads the document and writes the status only if it matches. It passes the contract test of task 1.1 against the emulator, and the case of two callers against Firestore itself. |
-| 2.4 | `dsh-gcp` | Create `GcsFileStorageService implements FileStorageService`, selected by `dsh.file-store=gcs`. Upload/download file bytes to a GCS bucket. The `Document` entity stores a `fileStorageUri` instead of raw bytes. |
+| 2.4 | `dsh-gcp` | Create `GcsFileStorageService implements FileStorageService`, selected by `dsh.file-store=gcs`. Upload/download file bytes to a GCS bucket. The `Document` entity stores a reference to the object, opaque to the record, instead of raw bytes. |
 | 2.6 | `dsh-gcp` | Corpus term statistics on Firestore, behind the interface Wave 3 task 2 adds to `dsh-data`, with a bound on the writes per document (ADR-003, section 5). |
 
 #### Phase 3 — GCP Implementation: Cloud Pub/Sub (Wave 6)

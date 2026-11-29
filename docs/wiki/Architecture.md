@@ -40,7 +40,7 @@ request or from a message.
 ```mermaid
 flowchart TB
     client([Client]) -->|HTTP| rest["dsh-rest-api<br/>REST API"]
-    rest --> data["dsh-data<br/>models, store interfaces,<br/>in-memory document store"]
+    rest --> data["dsh-data<br/>models, store interfaces,<br/>in-memory document store,<br/>local file store"]
     rest -->|"hop 1: send"| queue[(Queue)]
     queue -.->|"hops 1 and 2: receive<br/>(planned)"| rest
     rest -.->|"hop 2: send<br/>(planned)"| queue
@@ -51,27 +51,29 @@ flowchart TB
     end
     rest -.-> keywords
     rest -.-> sentences
-    data -.-> files[("File store<br/>(planned)")]
+    data --> files[("File store")]
     rest -.-> provider["dsh-gcp<br/>cloud adapters<br/>(planned)"]
     provider -.-> nosql[("NoSQL store<br/>(planned)")]
     provider -.-> files
     classDef planned stroke-dasharray: 5 5
-    class indexer,keywords,sentences,provider,nosql,files planned
+    class indexer,keywords,sentences,provider,nosql planned
 ```
 
 - **Built.** `dsh-rest-api` is the one application: the REST API today, and the pipeline once it
-  is built. `dsh-data` holds the models, the interfaces of the stores, and the document store DSH
-  runs with by default, which keeps documents in memory. The queue carries a document's id from
-  `/submit` to the pipeline: today `dsh-rest-api` sends it on hop 1, and nothing receives it.
+  is built. `dsh-data` holds the models, the interfaces of the stores, and the two stores DSH runs
+  with by default: a document store in memory, which keeps each document's record, and a local
+  file store, a directory, which keeps the submitted file. The record refers to its file. The queue
+  carries a document's id from `/submit` to the pipeline: today `dsh-rest-api` sends it on hop 1,
+  and nothing receives it.
 - **Planned.** Each stage drawn on [Home](Home) is a library module: indexing is
   `dsh-doc-indexer`, keywords `dsh-keyword-extractor`, and sentences
   `dsh-top-sentences-extractor`. The modules exist and hold no code yet. A stage never touches the
   queue: the pipeline in `dsh-rest-api` receives a document's id from a hop, calls the stage, and
   sends the id on the next hop, which is why every edge to and from the queue is
-  `dsh-rest-api`'s. The file store will hold the document and whatever grows with it: by default
-  a local directory, through an implementation in `dsh-data`. `dsh-gcp` will hold the adapters to
-  a cloud provider's NoSQL store, file store and queue: with them, the application reaches the
-  hops through that adapter, and the NoSQL store holds each document's record.
+  `dsh-rest-api`'s. The file store will also hold the indexing stage's output, which grows with
+  the document. `dsh-gcp` will hold the adapters to a cloud provider's NoSQL store, file store and
+  queue: with them, the application reaches the hops through that adapter, the NoSQL store holds
+  each document's record, and the provider's file store takes the place of the local one.
 - The modules that hold only test fixtures or build reports are not drawn.
 
 ## The decisions behind it
