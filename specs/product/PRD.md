@@ -1148,7 +1148,8 @@ are.
    **closed** — PR #196. Step 8 is complete.
 9. Tasks 9 and 10, the new behaviour in `dsh-data`. They come after `#120`, so that new code is
    written on the final Spring Boot line, and after `#132`. **Task 9 was done on 2026-11-29:**
-   `#198` — **closed** — PR #199.
+   `#198` — **closed** — PR #199. **Task 10 was done on 2026-11-29:** `#200` — **closed** — PR #201.
+   Step 9 is complete.
 10. `#148`, last, before the 0.4.0 release candidate. It should learn from everything this wave
     changes in the build. The commit gate and the production smoke check that the findings (§9.1)
     give the skill are not part of it: no tier exists before Wave 4. They are Wave 7 task 3.
@@ -1535,7 +1536,15 @@ no MongoDB dependency, and no `spring-data-solr` either, because Wave 2 task 3 r
    the in-memory implementation exists to satisfy it. (ADR-001 Phase 1: the rest of task 1.1.)
 
    Until 2026-10-13 this task refactored `MongoDocumentDao` and marked it `@Deprecated`.
-10. **The file store.** `dsh-data` gains a `FileStorageService` interface, and `byte[]
+10. **Done on 2026-11-29: the file store.** `#200` — **closed** — PR #201. FileStorageService: the
+    submitted file leaves the document's record for a file store. The story's spec,
+    `specs/stories/200-file-storage-service.md`, holds the evidence. The record keeps an opaque
+    reference, not a URI, so it holds no location. The default directory is `dsh-<user name>/files`
+    under the operating system's temporary directory, where another user's is refused on POSIX. The
+    contract test is in the test jar `dsh-data` publishes, beside task 9's. The plan as written is
+    kept below.
+
+    `dsh-data` gains a `FileStorageService` interface, and `byte[]
     originalFileContents` leaves the `Document` entity for it. The store holds two kinds of
     object: the original file, and the indexing stage's output (Wave 3 task 1). It lets a caller
     store an object so that a repeat replaces it, which `store(byte[]) → URI` alone does not.
