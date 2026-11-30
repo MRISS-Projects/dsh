@@ -583,3 +583,36 @@ Where the build departs from the text above:
 - **Two files more than §4 lists**: the description of `/submit` in
   `specs/api/openapi/dsh-rest-api.yaml`, and `dsh-rest-api/src/site/markdown/index.md`. This story
   made both stale.
+
+### 10.1 Local review
+
+`/code-review` at high effort on `be3c2f026`, on 2026-11-29: nine findings, none of them verified by
+the reviewer. Each was checked against the code, and the owner decided what to do with each.
+
+| Finding | Verdict | Outcome |
+|---|---|---|
+| 1: overlapping submissions of one file can end with a token that never resolves | Valid, read from the code. It was there before, and this story widens it by one write of a file | Not fixed here. Wave 2 task 1 carries it, in the PRD |
+| 2: on Windows, a read through a file answers "no such object" | Valid, reproduced with the parent of the directory and with the hash's directory, against AC004 | Fixed, with a case for each |
+| 3: on a shared Linux host, another user can make the default directory first | Valid in part, tried in a container. A 0777 tree made first let its owner replace a file, and a 0700 one blocked every store. A symbolic link was blocked by the kernel, and reading a file by its `0600` | Fixed: on POSIX, directories are for their owner only, and a default directory another user owns is refused (`OwnerCheck`) |
+| 4: the contract says every submission gets a new token | Valid, and it is `#185` | Not changed here |
+| 5: the contract says an unreachable document store does not fail `/submit` | Valid: the lookup by hash comes before the answer. The claim was there before | Corrected in both documents |
+| 6: no `force()` before the move | Valid for a power loss or a system crash, which §3 does not promise against | Not changed |
+| 7: a write that fails with an unchecked exception leaves a temporary file | Valid | Fixed, with a case. A killed JVM still leaves one |
+| 8: `FileStoreSubmissionIT`'s tests can reach each other | Not reproduced: the old tests pass with 1.5 seconds between the record and the enqueue | Each test waits for its enqueue all the same |
+| 9: `DocumentResource`'s Javadoc says the file is stored after the answer | Valid | Corrected |
+
+What the fixes change in §3.5: the public constructor takes the user's directory too, the
+package-private one takes a check, and the read's test of the directory is now one of the nearest
+existing path, made when a file is missing. The refusal is made on every store and every read,
+because the operating system may clean the directory at any time. It asks who owns a file that the
+process has just made, inside the store's directory, so it needs no user name.
+
+| Check, after the fixes | Result |
+|---|---|
+| Red | 7 of the new cases failed on inert stubs: the two of finding 2, the two refusals and the two of the directories of finding 3, and finding 7's |
+| `LocalFileStorageServiceTest` on Linux, `eclipse-temurin:17`, as a normal user | 39 of 39, the POSIX case included, which Windows skips |
+| The attacks of finding 3 on the real class, in that container | all refused: 0777 tree, 0700 directory and symbolic link. A user with no passwd entry stores and reads |
+| Gates 1 and 2 | exit 0. `dsh-data` LINE 377/382 (0.987), BRANCH 130/130. `dsh-rest-api` LINE 131/134 (0.978), BRANCH 32/32. 145 and 51 unit tests |
+| Gate 3 | exit 0. 32 integration tests. The default directory does not exist |
+| `LocalFileStorageServiceTest` on Windows, 10 runs in a row | 10 pass |
+| Markdown lint | exit 0 |
