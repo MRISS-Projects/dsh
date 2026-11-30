@@ -106,7 +106,7 @@ public class FileStoreSubmissionIT {
         List<Path> files = storedFiles();
         assertThat(files).hasSize(1);
         assertThat(files.get(0)).hasSameBinaryContentAs(FIXTURE);
-        awaitRecord(token);
+        awaitEnqueued(1);
     }
 
     @Test
@@ -114,20 +114,20 @@ public class FileStoreSubmissionIT {
         Document document = awaitRecord(submit());
 
         assertThat(fileStorage.read(document.getOriginalFileReference())).hasValue(Files.readAllBytes(FIXTURE));
+        awaitEnqueued(1);
     }
 
     /** The second submission comes after the first's record is found, so it resubmits that file. */
     @Test
     public void submit_whenSameFileTwice_shouldLeaveOneFile() throws Exception {
         String first = submit();
-        awaitRecord(first);
+        awaitEnqueued(1);
 
         String second = submit();
 
         assertThat(second).isEqualTo(first);
         assertThat(storedFiles()).hasSize(1);
-        // The second submission's record is stored by now, so none is left to reach the next test.
-        verify(documentQueueService, timeout(RECORD_TIMEOUT_MILLIS).times(2)).enqueueDocumentId(any(), any());
+        awaitEnqueued(2);
     }
 
     private String submit() {
@@ -143,6 +143,15 @@ public class FileStoreSubmissionIT {
         String token = (String) response.getBody().get("token");
         assertThat(token).as("%s", response.getBody()).isNotBlank().isNotEqualTo("ERROR");
         return token;
+    }
+
+    /**
+     * Waits for the last thing a submission does, which comes after its record is stored. A test that
+     * ended before it would leave it to reach the next one, through the mock or the stores.
+     */
+    private void awaitEnqueued(int submissions) {
+        verify(documentQueueService, timeout(RECORD_TIMEOUT_MILLIS).times(submissions))
+                .enqueueDocumentId(any(), any());
     }
 
     /** The record is stored after the answer, so it is polled for. */
