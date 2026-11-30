@@ -1632,6 +1632,13 @@ runs at step 4 of Wave 1's order of work. Tasks 4 and 5 were split out of task 1
      This task removes it, with the contract test's case that pins it.
    - **`/submit` stores and sends before it answers.** The `@Async` call after the response is
      removed, and the document is stored as `CREATED` before the first point.
+   - **Overlapping submissions of one new file end with one token that resolves.** Today both look
+     the file's hash up, both find nothing, and both answer a token of their own. The second record
+     is then rejected, in the asynchronous part, so its token answers `TOKEN_NOT_FOUND` for good. A
+     resubmission has the same gap: its reset replaces a record that may have changed since the
+     lookup. `#200`'s local review found it on 2026-11-29, read from the code. The gap was there
+     before, and `#200` widened it by one write of a file. It is not `#142`, whose test proves
+     another defect, so the story carries a test of its own.
    - **The RabbitMQ enqueue path is deleted**: `enqueue-docId-context.xml`,
      `DocumentQueueServiceImpl`, its handlers, the AMQP dependencies, the RabbitMQ container that
      `-DintegrationTests` starts, and the unused test resource `dequeue-docId-context.xml`. The

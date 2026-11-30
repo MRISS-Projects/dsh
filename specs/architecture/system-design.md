@@ -73,6 +73,8 @@ Document Smart Highlights (DSH) is a multi-module Java/Spring Boot application t
 ### dsh-data
 
 - Contains the shared models, the `DocumentDao` interface and its in-memory implementation
+- Contains the `FileStorageService` interface and its local implementation, which keeps the
+  submitted files in a directory
 - Provides data access layer for other modules
 - Manages document status transitions. The state machine is drawn in
   [`document-status-workflow.md`](document-status-workflow.md), which is generated from
@@ -90,7 +92,7 @@ Document Smart Highlights (DSH) is a multi-module Java/Spring Boot application t
 | Language | Java 17 |
 | Framework | Spring Boot, Spring Framework |
 | Build | Maven (multi-module) |
-| Persistence | In memory (default) |
+| Persistence | Records in memory, files in a local directory (default) |
 | CI | GitHub Actions |
 | Testing | JUnit Jupiter, Mockito, AssertJ |
 

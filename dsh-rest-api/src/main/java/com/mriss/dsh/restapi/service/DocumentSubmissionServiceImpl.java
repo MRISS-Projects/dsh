@@ -13,8 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.context.annotation.RequestScope;
 
 /**
- * Submits a document within one HTTP request: builds or finds the document and answers its token,
- * then stores and queues it asynchronously. Request scoped, because it holds the request's document.
+ * Submits a document within one HTTP request: builds or finds the document, stores its file and answers
+ * its token, then stores and queues the document asynchronously. Request scoped, because it holds the
+ * request's document.
  */
 @Service
 @RequestScope(proxyMode = ScopedProxyMode.TARGET_CLASS)
@@ -40,15 +41,21 @@ public class DocumentSubmissionServiceImpl implements DocumentSubmissionService 
             boolean useCache) throws DocumentSubmissionException {
         logger.info("DocumentSubmissionServiceImpl.this(): " + this);
         try {
-            this.document = new Document(originalDocumentContents, documentTitle);
+            byte[] contents = originalDocumentContents.readAllBytes();
+            this.document = new Document(contents, documentTitle);
             Document stored = docHandlingService.getDocumentByHash(this.document.getFileHash());
+            if (stored != null && useCache && isProcessed(stored)) {
+                return stored.getToken();
+            }
+            // Before any record changes, so that a file that cannot be stored leaves none behind.
+            String reference = docHandlingService.storeOriginalFile(this.document.getFileHash(), contents);
             if (stored != null) {
-                if (useCache && isProcessed(stored)) {
-                    return stored.getToken();
-                }
                 stored.resetStatus();
+                stored.setOriginalFileReference(reference);
                 docHandlingService.storeDocument(stored);
                 this.document = stored;
+            } else {
+                this.document.setOriginalFileReference(reference);
             }
             messageHandler.setDocument(this.document);
             storeDocument = true;

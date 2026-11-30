@@ -20,14 +20,19 @@ public interface DocumentSubmissionService {
      * stored document's token is returned, and <code>useCache</code> decides
      * whether the document is processed again.
      *
+     * <p>When a result is not reused, the file is stored before the method returns, and before any
+     * record changes; the document refers to it. A file that cannot be stored changes no record, and
+     * {@link #storeDocumentAndQueueForProcessing()} then does nothing.
+     *
      * @param originalDocumentContents the document original contents
      * @param useCache if set to <code>true</code> and the stored document's
      *     keywords and sentences are not empty, its result is reused and nothing
-     *     is queued. Otherwise the stored document is put back at its first status
+     *     is stored or queued. Otherwise the stored document is put back at its first status
      *     and queued again by {@link #storeDocumentAndQueueForProcessing()}.
      * @param documentTitle the document title
      * @return the token (new or old) of the document created (or retrieved from database)
-     * @throws DocumentSubmissionException if the document cannot be read, hashed or looked up
+     * @throws DocumentSubmissionException if the document cannot be read, hashed or looked up, or
+     *     its file cannot be stored
      * @see Document
      */
     String getTokenFromDocument(InputStream originalDocumentContents, String documentTitle, boolean useCache)

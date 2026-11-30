@@ -7,8 +7,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.mriss.dsh.data.document.dao.DocumentDao;
@@ -17,13 +20,21 @@ import com.mriss.dsh.data.models.DocumentStatus;
 import com.mriss.dsh.data.models.Keyword;
 import com.mriss.dsh.data.models.Sentence;
 import com.mriss.dsh.data.models.TransitionType;
+import com.mriss.dsh.data.storage.exception.FileStorageException;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -39,6 +50,10 @@ import org.springframework.messaging.support.GenericMessage;
  */
 @ExtendWith(MockitoExtension.class)
 public class DocumentSubmissionServiceImplTest {
+
+    private static final String BBC_PDF = "target/test-classes/pdf/bbc-news-1.pdf";
+
+    private static final String BBC_TITLE = "Russia-Trump: FBI chief Wray defends agency";
 
     @Mock
     private DocumentHandlingService docHandlingService;
@@ -180,6 +195,101 @@ public class DocumentSubmissionServiceImplTest {
         verify(docQueueService).enqueueDocumentId(eq("stored-id"), any());
     }
 
+    /** The submission is the last to hold the file's bytes: it stores them and keeps the reference. */
+    @Test
+    public void getTokenFromDocument_whenFileIsNew_shouldStoreItsBytesAndKeepTheReference() throws Exception {
+        byte[] contents = Files.readAllBytes(Path.of(BBC_PDF));
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents));
+        when(docHandlingService.storeOriginalFile(hash, contents)).thenReturn("a-reference");
+
+        tokenFor(BBC_PDF, BBC_TITLE, false);
+
+        ArgumentCaptor<Document> submitted = ArgumentCaptor.forClass(Document.class);
+        verify(messageHandler).setDocument(submitted.capture());
+        assertEquals("a-reference", submitted.getValue().getOriginalFileReference());
+        assertEquals(hash, submitted.getValue().getFileHash());
+    }
+
+    /** The stored record takes the reference: one stored before the file had one has none. */
+    @Test
+    public void getTokenFromDocument_whenFileIsResubmitted_shouldStoreTheFileBeforeTheRecord() throws Exception {
+        Document stored = storedDocument();
+        when(docHandlingService.getDocumentByHash(stored.getFileHash())).thenReturn(stored);
+        when(docHandlingService.storeOriginalFile(eq(stored.getFileHash()), any())).thenReturn("a-reference");
+        List<String> referencesStored = new ArrayList<>();
+        when(docHandlingService.storeDocument(stored)).thenAnswer(call -> {
+            referencesStored.add(call.<Document>getArgument(0).getOriginalFileReference());
+            return "stored-id";
+        });
+
+        tokenFor(BBC_PDF, BBC_TITLE, false);
+
+        InOrder order = inOrder(docHandlingService);
+        order.verify(docHandlingService).storeOriginalFile(stored.getFileHash(),
+                Files.readAllBytes(Path.of(BBC_PDF)));
+        order.verify(docHandlingService).storeDocument(stored);
+        assertEquals(List.of("a-reference"), referencesStored);
+    }
+
+    @Test
+    public void submission_whenFileIsNew_shouldStoreTheFileBeforeTheRecord() throws Exception {
+        when(docHandlingService.storeOriginalFile(anyString(), any())).thenReturn("a-reference");
+        List<String> referencesStored = new ArrayList<>();
+        when(docHandlingService.storeDocument(any(Document.class))).thenAnswer(call -> {
+            referencesStored.add(call.<Document>getArgument(0).getOriginalFileReference());
+            return "stored-id";
+        });
+
+        tokenFor(BBC_PDF, BBC_TITLE, false);
+        verify(docHandlingService, never()).storeDocument(any(Document.class));
+        service.storeDocumentAndQueueForProcessing();
+
+        InOrder order = inOrder(docHandlingService);
+        order.verify(docHandlingService).storeOriginalFile(anyString(), any());
+        order.verify(docHandlingService).storeDocument(any(Document.class));
+        assertEquals(List.of("a-reference"), referencesStored);
+    }
+
+    @Test
+    public void getTokenFromDocument_whenCachedResultIsAnswered_shouldStoreNoFile() throws Exception {
+        Document cached = processed(storedDocument());
+        when(docHandlingService.getDocumentByHash(cached.getFileHash())).thenReturn(cached);
+
+        tokenFor(BBC_PDF, BBC_TITLE, true);
+
+        verify(docHandlingService, never()).storeOriginalFile(any(), any());
+    }
+
+    /** The message reaches the client, so it is the store's own and not its cause's. */
+    @Test
+    public void getTokenFromDocument_whenFileCannotBeStored_shouldFailAndCreateNoRecord() throws Exception {
+        when(docHandlingService.storeOriginalFile(anyString(), any())).thenThrow(fileCannotBeStored());
+
+        DocumentSubmissionException thrown = assertThrows(DocumentSubmissionException.class,
+                () -> tokenFor(BBC_PDF, BBC_TITLE, false));
+        service.storeDocumentAndQueueForProcessing();
+
+        assertEquals("The file could not be stored.", thrown.getMessage());
+        verify(docHandlingService, never()).storeDocument(any());
+        verifyNoInteractions(docQueueService);
+    }
+
+    @Test
+    public void getTokenFromDocument_whenResubmittedFileCannotBeStored_shouldLeaveTheRecordAsItWas() throws Exception {
+        Document stored = storedDocument();
+        when(docHandlingService.getDocumentByHash(stored.getFileHash())).thenReturn(stored);
+        when(docHandlingService.storeOriginalFile(anyString(), any())).thenThrow(fileCannotBeStored());
+
+        DocumentSubmissionException thrown = assertThrows(DocumentSubmissionException.class,
+                () -> tokenFor(BBC_PDF, BBC_TITLE, false));
+        service.storeDocumentAndQueueForProcessing();
+
+        assertEquals("The file could not be stored.", thrown.getMessage());
+        assertEquals(DocumentStatus.QUEUED_FOR_INDEXING_SUCCESS, stored.getDocumentStatus());
+        verify(docHandlingService, never()).storeDocument(any());
+        verifyNoInteractions(docQueueService);
+    }
+
     // -------------------------------------------------------------------------
     // storeDocumentAndQueueForProcessing
     // -------------------------------------------------------------------------
@@ -275,9 +385,7 @@ public class DocumentSubmissionServiceImplTest {
     }
 
     private static Document documentFrom(String path, String title) throws Exception {
-        try (InputStream is = new FileInputStream(new File(path))) {
-            return new Document(is, title);
-        }
+        return new Document(Files.readAllBytes(Path.of(path)), title);
     }
 
     /** The bbc-news-1 document as the store holds it after one round: an id, queued successfully. */
@@ -288,6 +396,10 @@ public class DocumentSubmissionServiceImplTest {
         stored.transitionStatus(TransitionType.NEUTRAL);
         stored.transitionStatus(TransitionType.SUCCESS);
         return stored;
+    }
+
+    private static FileStorageException fileCannotBeStored() {
+        return new FileStorageException("The file could not be stored.", new IOException("C:/secret"));
     }
 
     private static Document processed(Document document) {

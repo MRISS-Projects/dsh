@@ -13,10 +13,11 @@ is built are described once, in the [project's wiki](https://github.com/MRISS-Pr
 starting from its Home page. The development documentation is at
 <https://mriss-projects.github.io/dsh-docs/>.
 
-**What this version does.** It accepts a PDF document, keeps it in a document store, in memory by
-default, puts the document's id on a queue for indexing, and reports the document's processing
-status. Nothing takes the id off that queue yet, so it does not index documents and does not
-extract keywords or sentences.
+**What this version does.** It accepts a PDF document, keeps the file in a file store, a directory
+by default, and the document's record in a document store, in memory by default, puts the
+document's id on a queue for indexing, and reports the document's processing status. Nothing takes
+the id off that queue yet, so it does not index documents and does not extract keywords or
+sentences.
 
 This project is distributed as source code; no binary distribution is provided yet. Building it
 produces the REST API as an executable Spring Boot jar, which runs on its own, with no separate
@@ -31,8 +32,9 @@ are welcome. To use it in a more product-oriented setting, write to <marcelo.ris
 * **dsh-test-dataset**: the PDF files used as fixtures by automated tests.
 * **dsh-data**: the data models, **Document**, **Keyword** and **Sentence**, and the
   [workflow](https://github.com/MRISS-Projects/dsh/wiki/Workflow) of statuses a document moves
-  through while it is processed. Also the document store: an interface, and the in-memory
-  implementation DSH runs with by default.
+  through while it is processed. Also the document store and the file store: for each, an
+  interface and the implementation DSH runs with by default, in memory for the first and in a
+  directory for the second.
 * **dsh-rest-api**: the application. A Spring Boot jar exposing the REST API: document submission
   and processing status. Querying the results (keywords and relevant sentences) is not available
   yet.
@@ -329,10 +331,23 @@ c.m.dsh.restapi.DshRestApplication - Started DshRestApplication in 9.385 seconds
 
 ### Where Documents Are Kept
 
-DSH keeps documents in memory. Nothing has to be installed for it, and every document is lost
-when the application stops: a run with no profile is for trying DSH out and for tests, not a
-deployment. The store is selected by `dsh.persistence`. Its default, and its only value until
-the Firestore store arrives, is `memory`. Any other value stops the startup.
+A document's record and its file are kept apart. Nothing has to be installed for either: a run
+with no profile is for trying DSH out and for tests, not a deployment.
+
+* **The record** is kept in memory, and is lost when the application stops. Its store is selected
+  by `dsh.persistence`. The default, and the only value until the Firestore store arrives, is
+  `memory`. Any other value stops the startup.
+* **The file** is kept in a directory, and outlives the run. By default the directory is
+  `dsh-<user name>/files` under the operating system's temporary directory, such as `/tmp` on
+  Linux or `%TEMP%` on Windows. `dsh.storage.local-directory` moves it. The store is selected by
+  `dsh.file-store`. The default, and the only value until the Cloud Storage store arrives, is
+  `local`. Any other value stops the startup.
+
+DSH removes none of those files: delete the directory when you no longer want them. The operating
+system may clean its temporary directory, even while DSH runs, so set
+`dsh.storage.local-directory` to keep them. On Linux and macOS, DSH creates the directory for its
+owner only, and refuses the default one when another user made it first: every submission then
+fails, and the log says so. Set `dsh.storage.local-directory` to a directory of your own.
 
 ### Calling the API
 

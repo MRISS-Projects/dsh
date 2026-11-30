@@ -10,6 +10,17 @@ import com.mriss.dsh.data.models.Document;
 public interface DocumentHandlingService {
 
     /**
+     * Stores a submitted file, or replaces the one stored for the same hash. It is stored before the
+     * record that refers to it.
+     *
+     * @param fileHash the hash of the file's contents, as the document has it
+     * @param contents the file's contents
+     * @return the reference to the stored file, for the document's record
+     * @throws com.mriss.dsh.data.storage.exception.FileStorageException if the file cannot be stored
+     */
+    public String storeOriginalFile(String fileHash, byte[] contents);
+
+    /**
      * Stores a document at the database.
      *
      * @param d document to be stored

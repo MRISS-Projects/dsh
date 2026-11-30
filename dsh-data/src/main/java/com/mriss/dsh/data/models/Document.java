@@ -1,6 +1,5 @@
 package com.mriss.dsh.data.models;
 
-import java.io.InputStream;
 import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -10,14 +9,14 @@ import java.util.Objects;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
-import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.annotation.Id;
 
 /**
- * A submitted document: its contents, the token that identifies the submission, its status in the
- * pipeline, and the keywords and sentences extracted from it. Two documents are equal when their
+ * A submitted document: the hash of its contents, the reference to them in the file store, the token
+ * that identifies the submission, its status in the pipeline, and the keywords and sentences
+ * extracted from it. It never holds the contents themselves. Two documents are equal when their
  * contents hash the same.
  */
 public final class Document {
@@ -31,44 +30,42 @@ public final class Document {
 
     private String token;
 
-    /** Computed from {@link #originalFileContents}, never given: it identifies the document. */
+    /** The SHA-256 of the contents, 64 lowercase hexadecimal characters: it identifies the document. */
     private final String fileHash;
 
     private SortedSet<Keyword> keyWords;
 
     private SortedSet<Sentence> relevantSentences;
 
-    private final byte[] originalFileContents;
+    private String originalFileReference;
 
     private DocumentStatus documentStatus;
 
     private String documentStatusMessage;
 
     /**
-     * Rebuilds a document from all its fields, as a store does. The file hash is computed from the
-     * contents, which are copied.
+     * Rebuilds a document from all its fields, as a store does, without its contents.
      *
      * @param id the store's id, or null before it is stored
      * @param title the title
      * @param token the token of the submission
+     * @param fileHash the hash of the contents, or null when it has none
      * @param keyWords the extracted keywords
      * @param relevantSentences the extracted sentences
-     * @param originalFileContents the file's contents, or null
+     * @param originalFileReference the file store's reference to the original file, or null
      * @param documentStatus the status in the pipeline
      * @param documentStatusMessage the message of that status
-     * @throws NoSuchAlgorithmException if the JVM has no SHA-256
      */
-    public Document(String id, String title, String token,
+    public Document(String id, String title, String token, String fileHash,
             SortedSet<Keyword> keyWords, SortedSet<Sentence> relevantSentences,
-            byte[] originalFileContents, DocumentStatus documentStatus, String documentStatusMessage)
-            throws NoSuchAlgorithmException {
+            String originalFileReference, DocumentStatus documentStatus, String documentStatusMessage) {
         this.id = id;
         this.title = title;
         this.token = token;
-        this.fileHash = hashOf(originalFileContents);
+        this.fileHash = fileHash;
         this.keyWords = keyWords;
         this.relevantSentences = relevantSentences;
-        this.originalFileContents = copyOf(originalFileContents);
+        this.originalFileReference = originalFileReference;
         this.documentStatus = documentStatus;
         this.documentStatusMessage = documentStatusMessage;
     }
@@ -84,31 +81,20 @@ public final class Document {
     }
 
     /**
-     * Creates a document from its contents, which are copied, with a new token.
+     * Creates a document from its contents, which are hashed and not kept, with a new token. It has no
+     * reference until {@link #setOriginalFileReference(String)} gives it one.
      *
-     * @param originalFileContents the file's contents
+     * @param contents the file's contents
      * @param title the title
      * @throws Exception if the JVM has no SHA-256
      */
-    public Document(byte[] originalFileContents, String title) throws Exception {
-        this(title, originalFileContents);
+    public Document(byte[] contents, String title) throws Exception {
+        this(title, contents);
     }
 
-    /**
-     * Creates a document from a stream of its contents, read to the end, with a new token.
-     *
-     * @param fileContentsStream the file's contents; not closed
-     * @param title the title
-     * @throws Exception if the stream cannot be read, or the JVM has no SHA-256
-     */
-    public Document(InputStream fileContentsStream, String title) throws Exception {
-        this(title, IOUtils.toByteArray(fileContentsStream));
-    }
-
-    private Document(String title, byte[] originalFileContents) throws NoSuchAlgorithmException {
+    private Document(String title, byte[] contents) throws NoSuchAlgorithmException {
         this.title = title;
-        this.originalFileContents = copyOf(originalFileContents);
-        this.fileHash = hashOf(originalFileContents);
+        this.fileHash = hashOf(contents);
         token = getNewToken();
         keyWords = new TreeSet<Keyword>(KeywordSorter.getInstance());
         relevantSentences = new TreeSet<Sentence>(SentenceSorter.getInstance());
@@ -118,8 +104,7 @@ public final class Document {
 
     /**
      * Copies every field of a document but its status, which it takes as given. The file hash is
-     * copied, not computed again. The contents are shared: the array is cloned when it comes in and
-     * when it is read, so no caller holds it.
+     * copied, not computed again.
      */
     private Document(Document source, DocumentStatus documentStatus, String documentStatusMessage) {
         this.id = source.id;
@@ -128,7 +113,7 @@ public final class Document {
         this.fileHash = source.fileHash;
         this.keyWords = source.keyWords == null ? null : new TreeSet<>(source.keyWords);
         this.relevantSentences = source.relevantSentences == null ? null : new TreeSet<>(source.relevantSentences);
-        this.originalFileContents = source.originalFileContents;
+        this.originalFileReference = source.originalFileReference;
         this.documentStatus = documentStatus;
         this.documentStatusMessage = documentStatusMessage;
     }
@@ -165,10 +150,6 @@ public final class Document {
         }
     }
 
-    private static byte[] copyOf(byte[] contents) {
-        return contents == null ? null : contents.clone();
-    }
-
     private String getNewToken() {
         return new StringBuilder(tokenDatePrefix(LocalDate.now())).append(UUID.randomUUID().toString()).toString();
     }
@@ -193,8 +174,18 @@ public final class Document {
         return relevantSentences;
     }
 
-    public byte[] getOriginalFileContents() {
-        return copyOf(originalFileContents);
+    public String getOriginalFileReference() {
+        return originalFileReference;
+    }
+
+    /**
+     * Sets the reference to the original file, as the file store answered it. It is opaque: the file
+     * store reads the file back by it, and nothing else is to be learned from it.
+     *
+     * @param originalFileReference the reference
+     */
+    public void setOriginalFileReference(String originalFileReference) {
+        this.originalFileReference = originalFileReference;
     }
 
     /**

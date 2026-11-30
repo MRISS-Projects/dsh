@@ -264,6 +264,7 @@
 										<argument>--server.port=${dsh.it.http.port}</argument>
 										<argument>--spring.rabbitmq.host=localhost</argument>
 										<argument>--spring.rabbitmq.port=${dsh.it.rabbitmq.port}</argument>
+										<argument>--dsh.storage.local-directory=${project.build.directory}/http-it-file-store</argument>
 									</arguments>
 								</configuration>
 							</execution>

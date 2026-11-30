@@ -41,8 +41,8 @@ public class DocumentResource {
     DocumentHandlingService documentHandlingService;
 
     /**
-     * Submits a document. The answer carries the submission's token at once; the document is stored
-     * and queued for processing asynchronously.
+     * Submits a document. Its file is stored before the answer, which carries the submission's token;
+     * its record is stored and its id queued for processing asynchronously.
      *
      * @param request the HTTP request
      * @param title the document's title, not blank
