@@ -300,8 +300,8 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 
 ### T1 — Baseline
 
-- [ ] **Step 1:** On the task branch, run gates 1 and 2 as §6.1 says. Expected: exit 0.
-- [ ] **Step 2:** Record the LINE and BRANCH ratios of `dsh-data` and `dsh-rest-api` in §10, and
+- [x] **Step 1:** On the task branch, run gates 1 and 2 as §6.1 says. Expected: exit 0.
+- [x] **Step 2:** Record the LINE and BRANCH ratios of `dsh-data` and `dsh-rest-api` in §10, and
   whether the default directory exists.
 
 ### T2 — The interface, the contract test and the local store (AC001 to AC006, part of AC008)
@@ -311,7 +311,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 **Produces:** the types of §3.2; `LocalFileStorageService(String)`, with the package-private
 `DIRECTORY` and `LocalFileStorageService(String, ObjectWriter)`.
 
-- [ ] **Step 1: Write the contract test** of §3.4, with the types of §3.2 as signatures only:
+- [x] **Step 1: Write the contract test** of §3.4, with the types of §3.2 as signatures only:
   - `store_whenObjectIsNew_shouldReadBackTheSameBytes`, over both kinds.
   - `store_whenContentsAreEmpty_shouldReadBackZeroBytes`: the read is present, with length 0.
   - `store_whenSameHashAndKind_shouldReplaceUnderTheSameReference`: contents of 10 bytes, then of
@@ -336,7 +336,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
   The two read cases that build a reference say why in a comment: the contract makes it opaque to
   callers, and only this test needs one that was never issued. `read_whenNothingWasStored` needs no
   knowledge of the layout beyond its holding the hash, which ADR-004 section 7 fixes.
-- [ ] **Step 2: Write `LocalFileStorageServiceTest extends FileStorageServiceContractTest`.**
+- [x] **Step 2: Write `LocalFileStorageServiceTest extends FileStorageServiceContractTest`.**
   `newStore()` uses a directory of its own per test, `target/local-file-storage-test/<random UUID>`.
   Its own cases:
   - `constructor_shouldCreateNothing`.
@@ -362,13 +362,13 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
     `<directory>/<hash>/original`.
   - `store_whenManyCallersStoreOneObjectAtOnce_shouldLeaveOneOfThem`: 8 threads, 50 rounds, each
     round released by one latch. No call fails, and the read equals one of the eight arrays.
-- [ ] **Step 3:** `mvn -B -pl dsh-data -am test -Dtest=LocalFileStorageServiceTest
+- [x] **Step 3:** `mvn -B -pl dsh-data -am test -Dtest=LocalFileStorageServiceTest
   -Dsurefire.failIfNoSpecifiedTests=false`, logged. Expected: the tests fail on the empty bodies.
-- [ ] **Step 4:** Write §3.3's contract on the Javadoc, and implement §3.5.
-- [ ] **Step 5:** Same command. Expected: pass.
-- [ ] **Step 6:** Add the second package to the test jar (§3.4). `mvn -B -pl dsh-data -am
+- [x] **Step 4:** Write §3.3's contract on the Javadoc, and implement §3.5.
+- [x] **Step 5:** Same command. Expected: pass.
+- [x] **Step 6:** Add the second package to the test jar (§3.4). `mvn -B -pl dsh-data -am
   -DskipTests package`, logged, then §6.2's `jar tf`.
-- [ ] **Step 7:** Commit: `feat(#200): a file store behind an interface, with a contract and a local store`.
+- [x] **Step 7:** Commit: `feat(#200): a file store behind an interface, with a contract and a local store`.
 
 ### T3 — Selection (AC007, AC008)
 
@@ -378,7 +378,7 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
 **Consumes:** T2's types.
 **Produces:** `String DocumentHandlingService.storeOriginalFile(String fileHash, byte[] contents)`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `DocumentHandlingServiceImplTest.storeOriginalFile_shouldStoreItAsTheOriginalFile`: the mock
     `FileStorageService.store(hash, ORIGINAL_FILE, contents)` answers `"a-reference"`, and so does
     the service.
@@ -386,21 +386,21 @@ Inputs no AC names, most likely to bite first. Each has its test in the owning t
     from the environment), `local`, and `gcs`, which fails with `NoSuchBeanDefinitionException` of
     `FileStorageService`. In the first two, `LocalFileStorageService` is the only
     `FileStorageService` in the context.
-- [ ] **Step 2:** `mvn -B -pl dsh-rest-api -am test -Dtest=DocumentHandlingServiceImplTest
+- [x] **Step 2:** `mvn -B -pl dsh-rest-api -am test -Dtest=DocumentHandlingServiceImplTest
   -Dsurefire.failIfNoSpecifiedTests=false`, logged. Expected: compilation fails on
   `storeOriginalFile`.
-- [ ] **Step 3:** Implement §3.7's first bullet and §3.8. Move the test's fixture from `FileUtils`
+- [x] **Step 3:** Implement §3.7's first bullet and §3.8. Move the test's fixture from `FileUtils`
   to `Files.readAllBytes`.
-- [ ] **Step 4:** Same command. Expected: pass.
-- [ ] **Step 5:** `mvn -B install -DskipTests`, then `mvn -B verify -DintegrationTests
+- [x] **Step 4:** Same command. Expected: pass.
+- [x] **Step 5:** `mvn -B install -DskipTests`, then `mvn -B verify -DintegrationTests
   -pl dsh-rest-api -Dit.test=FileStoreSelectionIT`, both logged, with Docker running. Expected: 3
   pass.
-- [ ] **Step 6: The singleton is what stops the startup.** In the working tree only, inject the
+- [x] **Step 6: The singleton is what stops the startup.** In the working tree only, inject the
   store into `DocumentSubmissionServiceImpl` and not into `DocumentHandlingServiceImpl`. Run
   step 5's second command with `-Dtest=None -Dsurefire.failIfNoSpecifiedTests=false`, which skips
   the unit tests this breaks. Expected: the `gcs` case fails, because the application starts.
   Restore, and record it in §10.
-- [ ] **Step 7:** Commit: `feat(#200): select the file store by dsh.file-store`.
+- [x] **Step 7:** Commit: `feat(#200): select the file store by dsh.file-store`.
 
 ### T4 — The bytes leave `Document` (AC009, AC011, part of AC010)
 
@@ -412,7 +412,7 @@ test classes of `dsh-rest-api` in §4.
 **Produces:** §3.6's constructors, `getOriginalFileReference()` and
 `setOriginalFileReference(String)`.
 
-- [ ] **Step 1: Write the failing tests** in `DocumentTest`:
+- [x] **Step 1: Write the failing tests** in `DocumentTest`:
   - `constructor_whenGivenContents_shouldHashThem`: `{1, 2, 3}` hashes to
     `039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81`, the leading zero kept.
   - `constructor_whenGivenAllFields_shouldHaveEachOfThem`: each of the nine, the hash and the
@@ -442,19 +442,19 @@ test classes of `dsh-rest-api` in §4.
   - `getTokenFromDocument_whenResubmittedFileCannotBeStored_shouldLeaveTheRecordAsItWas`: the same,
     with the stored document at `QUEUED_FOR_INDEXING_SUCCESS`: its status is unchanged, and
     `storeDocument` is never called.
-- [ ] **Step 2:** `mvn -B -pl dsh-data,dsh-rest-api -am test`, logged. Expected: compilation fails
+- [x] **Step 2:** `mvn -B -pl dsh-data,dsh-rest-api -am test`, logged. Expected: compilation fails
   on the constructors.
-- [ ] **Step 3:** Implement §3.6 and §3.7's second bullet, with the Javadoc of both interfaces.
+- [x] **Step 3:** Implement §3.6 and §3.7's second bullet, with the Javadoc of both interfaces.
   Move `DocumentResourceIT` and `DocumentEnqueueResponseMessageHandlerTest` to bytes.
-- [ ] **Step 4:** Same command. Expected: pass. `git grep -n 'originalFileContents\|commons.io' --
+- [x] **Step 4:** Same command. Expected: pass. `git grep -n 'originalFileContents\|commons.io' --
   '*.java' '*/pom.xml'`. Expected: nothing.
-- [ ] **Step 5:** Commit: `feat(#200): keep a reference to the file in the record, not its bytes`.
+- [x] **Step 5:** Commit: `feat(#200): keep a reference to the file in the record, not its bytes`.
 
 ### T5 — The running application, and the proofs (AC002, AC003, AC010, AC012)
 
 **Files:** `FileStoreSubmissionIT.java`.
 
-- [ ] **Step 1: Write `FileStoreSubmissionIT`.** `@SpringBootTest(webEnvironment = RANDOM_PORT,
+- [x] **Step 1: Write `FileStoreSubmissionIT`.** `@SpringBootTest(webEnvironment = RANDOM_PORT,
   properties = "dsh.storage.local-directory=target/submission-it-file-store")`, profile `test`,
   `DocumentQueueService` a `@MockitoBean`, the real `DocumentDao` and `FileStorageService`, and a
   `RestTemplate` with the timeouts of `DocumentResourceHttpIT`. Before each test, the directory is
@@ -465,12 +465,12 @@ test classes of `dsh-rest-api` in §4.
     at most 15 seconds; `read(document.getOriginalFileReference())` equals the fixture's bytes.
   - `submit_whenSameFileTwice_shouldLeaveOneFile`: the second after the first record is found; both
     tokens equal, and one regular file.
-- [ ] **Step 2:** `mvn -B install -DskipTests`, then `mvn -B verify -DintegrationTests
+- [x] **Step 2:** `mvn -B install -DskipTests`, then `mvn -B verify -DintegrationTests
   -pl dsh-rest-api -Dit.test=FileStoreSubmissionIT`, logged. Expected: 3 pass. Then move
   `storeOriginalFile` into `storeDocumentAndQueueForProcessing`, behind a 1-second sleep, in the
   working tree only, and run it again with `-Dtest=None -Dsurefire.failIfNoSpecifiedTests=false`.
   Expected: the first case fails. Restore.
-- [ ] **Step 3: The contract test bites.** In the working tree only, one at a time, and record
+- [x] **Step 3: The contract test bites.** In the working tree only, one at a time, and record
   which case caught each in §10:
 
   | Broken store | Expected to be caught by |
@@ -482,24 +482,24 @@ test classes of `dsh-rest-api` in §4.
   | throws on a missing object | the two empty reads |
   | does not check the reference | the file outside |
 
-- [ ] **Step 4: Not flaky.** `LocalFileStorageServiceTest` on the real store, 10 runs in a row.
-- [ ] **Step 5:** `git checkout -- dsh-data/src/main dsh-rest-api/src/main`; `git status` shows only
+- [x] **Step 4: Not flaky.** `LocalFileStorageServiceTest` on the real store, 10 runs in a row.
+- [x] **Step 5:** `git checkout -- dsh-data/src/main dsh-rest-api/src/main`; `git status` shows only
   the new test. Commit: `test(#200): prove on the running application that the record refers to the file`.
 
 ### T6 — The documents (AC013)
 
-- [ ] **Step 1: The README's source**, `src/site/markdown/README.md`. "What this version does", the
+- [x] **Step 1: The README's source**, `src/site/markdown/README.md`. "What this version does", the
   `dsh-data` entry and "Where Documents Are Kept" say: the record is kept in memory and the file in
   a file store, a directory by default; its path, `dsh-<user name>/files` under the operating
   system's temporary directory; `dsh.storage.local-directory` moves it; `dsh.file-store` selects
   the store, `local` is its only value, and any other stops the startup; the files outlive the run,
   DSH removes none of them, and the operating system may clean its temporary directory.
-- [ ] **Step 2: The wiki.** `Architecture.md`: the file store leaves the diagram's planned class,
+- [x] **Step 2: The wiki.** `Architecture.md`: the file store leaves the diagram's planned class,
   with a solid edge from `dsh-data`, whose label gains it; the edge from `dsh-gcp` stays dashed.
   "Built" says that `dsh-data` holds the local file store, and what it keeps; "Planned" keeps the
   indexing stage's output and the cloud adapter. `Home.md` line 9 says that the file goes to a file
   store. Generic terms only, as `docs/wiki/README.md` asks.
-- [ ] **Step 3: The specs.** `document-analysis.md`: the steps of `/submit` with the file stored
+- [x] **Step 3: The specs.** `document-analysis.md`: the steps of `/submit` with the file stored
   before the answer; the paragraph on MongoDB replaced by where the record and the file are kept;
   the planned bullet on MongoDB and the file store removed. `rest-api-endpoints.md`: a row in the
   table of failures: `/submit` while the file store cannot store the file, `200`, `TokenDto`:
@@ -507,22 +507,22 @@ test classes of `dsh-rest-api` in §4.
   is created or changed. `system-design.md`, `dsh-data`: the `FileStorageService` interface and its
   local implementation. `ADR-001`, the two places that name `fileStorageUri`: a reference to the
   object, opaque to the record. `dsh-data/src/site/markdown/index.md`: the file store.
-- [ ] **Step 4:** Search `specs/features`, `specs/architecture/system-design.md`, `docs` and `src/site`
+- [x] **Step 4:** Search `specs/features`, `specs/architecture/system-design.md`, `docs` and `src/site`
   for "file store", "original file" and "in memory", and correct what this story made stale. Dated
   records (`profiles-and-configuration.md`, ADR-003, ADR-004, the PRD) are not edited: the PRD is
   `dsh-reconcile-prd`'s.
-- [ ] **Step 5:** Markdown lint. Expected: clean. Commit: `docs(#200): describe the file store`.
+- [x] **Step 5:** Markdown lint. Expected: clean. Commit: `docs(#200): describe the file store`.
 
 ### T7 — Gates (AC008, AC014)
 
-- [ ] **Step 1:** Gates 1 and 2, §6.1. Expected: exit 0; record the ratios.
-- [ ] **Step 2:** Start Docker, then gate 3, §6.1. Expected: exit 0.
-- [ ] **Step 3:** §6.2's checks. If the default directory existed at T1, compare its file count
+- [x] **Step 1:** Gates 1 and 2, §6.1. Expected: exit 0; record the ratios.
+- [x] **Step 2:** Start Docker, then gate 3, §6.1. Expected: exit 0.
+- [x] **Step 3:** §6.2's checks. If the default directory existed at T1, compare its file count
   instead.
-- [ ] **Step 4: A run from a checkout.** With RabbitMQ running, start the jar with no argument,
+- [x] **Step 4: A run from a checkout.** With RabbitMQ running, start the jar with no argument,
   submit one fixture, and stop it. Expected: one file under the default directory, and `git status`
   clean. Then remove that directory, if T1 recorded that it did not exist.
-- [ ] **Step 5:** Fill §10. Commit: `docs(#200): record the verification results`.
+- [x] **Step 5:** Fill §10. Commit: `docs(#200): record the verification results`.
 
 ## 9. Acceptance criteria
 
@@ -549,3 +549,37 @@ Filled in by T1, T3, T5 and T7.
 
 | Task | Check | Result |
 |---|---|---|
+| T1 | Gates 1 and 2, `mvn -B clean install` | exit 0. `dsh-data` LINE 286/289 (0.990), BRANCH 104/104. `dsh-rest-api` LINE 123/126 (0.976), BRANCH 29/30 (0.967). Ratios from the aggregate report |
+| T1 | The default directory | did not exist |
+| T2 | Red, then green | 26 of 27 cases failed on the empty bodies. The other is `constructor_shouldCreateNothing`, which an empty body passes. Then 27 pass |
+| T3 | `FileStoreSelectionIT` | 3 pass |
+| T3 | Step 6: the store injected only into the request-scoped service | the `gcs` case fails, "the startup must fail" (1 of 3). Restored |
+| T4 | Red, then green | compilation failed on the constructors. With `Document` changed and the submission not storing, 5 of the 6 new submission cases failed. Then all pass. The `git grep` finds nothing |
+| T5 | `FileStoreSubmissionIT` | 3 pass |
+| T5 | Step 2: the file stored after the answer | `submit_shouldStoreTheFileBeforeItAnswers` fails, and `submit_whenSameFileTwice_shouldLeaveOneFile` with it. Restored |
+| T5 | Writes in place, no lock | caught 5 runs of 5 by the concurrent read, with reads of 0 to 983,040 bytes. Also by the many callers, and the two cases of a failing writer |
+| T5 | Moves atomically, no lock (Windows) | caught 3 runs of 3 by both the concurrent read and the many callers |
+| T5 | Counter in the reference | `store_whenSameHashAndKind_shouldReplaceUnderTheSameReference`, and 8 others |
+| T5 | Ignores the kind | `store_whenOtherKind_shouldLeaveTheFirstKindAsItWas` and `read_whenOnlyTheOtherKindWasStored_shouldBeEmpty` |
+| T5 | Throws on a missing object | the two empty reads, and `store_whenDirectoryWasRemoved_shouldCreateItAgain` |
+| T5 | Does not check the reference | `read_whenReferenceNamesFileOutside_shouldBeEmpty` and `read_whenReferenceIsNotFromTheStore_shouldBeEmpty` |
+| T5 | `LocalFileStorageServiceTest`, 10 runs in a row | 10 pass |
+| T6 | Markdown lint | exit 0 |
+| T7 | Gates 1 and 2 | exit 0. `dsh-data` LINE 342/345 (0.991), BRANCH 120/120. `dsh-rest-api` LINE 131/134 (0.978), BRANCH 32/32. 133 and 51 unit tests |
+| T7 | Gate 3 | exit 0. 32 integration tests |
+| T7 | The test jar | the two contract tests and no other class |
+| T7 | After gates 1 to 3 | the default directory does not exist, `git status` is clean, and `originalFileContents` is in no Java file |
+| T7 | The jar run from the checkout, no argument | `QUEUED_FOR_INDEXING_SUCCESS`. One file under the default directory, `<hash>/original`, with the fixture's SHA-256. `git status` clean. The directory was then removed |
+
+Where the build departs from the text above:
+
+- **`DocumentHandlingServiceImpl`'s constructor is package-private** (§3.7). Public, SpotBugs reports
+  `EI_EXPOSE_REP2` on `DocumentDao`, whose `clearDocuments` it takes for a setter, and §5 allows no
+  new suppression. Spring and the tests of the package use it as it is.
+- **`LocalFileStorageServiceTest`'s directory is `<random UUID>/files`**, so that its parent, which
+  one case lists, is the test's own.
+- **One case more**, `store_whenTemporaryFileCannotBeDeleted_shouldStillThrowTheFirstFailure`, for the
+  suppressed failure of §3.5.
+- **Two files more than §4 lists**: the description of `/submit` in
+  `specs/api/openapi/dsh-rest-api.yaml`, and `dsh-rest-api/src/site/markdown/index.md`. This story
+  made both stale.
