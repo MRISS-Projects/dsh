@@ -60,11 +60,12 @@ paths:
 
         - **`/submit` waits for the file to be stored**, so a file that cannot be stored fails the
           submission.
-        - **`/submit` does not wait for the document store or the enqueue.** Both run
-          asynchronously and race the response, so `/status` can answer `TOKEN_NOT_FOUND` for a
-          moment (from the code; a live run never saw it in 20 tries), and a document store that
-          cannot be reached does not fail the submission. Wave 2 task 1 (`specs/product/PRD.md`)
-          changes this.
+        - **`/submit` does not wait for a new document's record to be stored, or for the enqueue.**
+          Both run asynchronously and race the response, so `/status` can answer
+          `TOKEN_NOT_FOUND` for a moment (from the code; a live run never saw it in 20 tries).
+          Wave 2 task 1 (`specs/product/PRD.md`) changes this. It does wait for the document store
+          to look the file's hash up, and to store the record of a file submitted again, so a
+          document store that fails there fails the submission.
         - **Every submission gets a new token**, the same file included.
         - **The token is opaque** to a client.
         - **A rejected submission answers `200`**, with `token` `ERROR` and the reason in

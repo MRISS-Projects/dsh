@@ -345,7 +345,9 @@ with no profile is for trying DSH out and for tests, not a deployment.
 
 DSH removes none of those files: delete the directory when you no longer want them. The operating
 system may clean its temporary directory, even while DSH runs, so set
-`dsh.storage.local-directory` to keep them.
+`dsh.storage.local-directory` to keep them. On Linux and macOS, DSH creates the directory for its
+owner only, and refuses the default one when another user made it first: every submission then
+fails, and the log says so. Set `dsh.storage.local-directory` to a directory of your own.
 
 ### Calling the API
 
